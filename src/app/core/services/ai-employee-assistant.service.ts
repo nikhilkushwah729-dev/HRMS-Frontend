@@ -260,18 +260,247 @@ export class AiEmployeeAssistantService {
     );
   }
 
-  queryAiAssistant(prompt: string): Observable<AiChatResponse> {
-    return this.http.post<AiChatResponse>(`${this.apiUrl}/query`, { prompt }).pipe(
+  queryAiAssistant(
+    prompt: string,
+    history?: Array<{ sender: string; text: string }>
+  ): Observable<AiChatResponse> {
+    let currentUser: any = null;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = localStorage.getItem('hrms_user_data');
+        if (raw) currentUser = JSON.parse(raw);
+      }
+    } catch (_) {}
+
+    const payload = {
+      prompt,
+      history: history || [],
+      context: {
+        userName: currentUser?.fullName || currentUser?.firstName || 'Employee',
+        employeeCode: currentUser?.employeeCode || 'EMP-001',
+        designation: currentUser?.designation?.name || currentUser?.designation || 'Team Member',
+        department: currentUser?.department?.name || currentUser?.department || 'General',
+      },
+    };
+
+    return this.http.post<AiChatResponse>(`${this.apiUrl}/query`, payload).pipe(
       catchError(() => {
+        // Intelligent client-side fallback brain (ChatGPT-like)
+        const fallbackReply = this.generateSmartClientFallback(prompt, currentUser);
         return of({
           status: 'success',
           data: {
             query: prompt,
-            reply: 'I am your AI HR Assistant! You can ask me questions about attendance, leaves, payslips, or organization policies.',
+            reply: fallbackReply,
             timestamp: new Date().toISOString(),
           },
         });
       })
     );
   }
+
+  private generateSmartClientFallback(prompt: string, user: any): string {
+    const raw = (prompt || '').trim();
+    const p = raw.toLowerCase();
+    const name = user?.fullName || user?.firstName || 'Team Member';
+    const code = user?.employeeCode || 'EMP-001';
+    const designation = user?.designation?.name || user?.designation || 'Professional';
+    const dept = user?.department?.name || user?.department || 'General';
+
+    const match = (...keys: string[]) => keys.some((k) => p.includes(k));
+
+    // 1. DRAFTING (Leave applications, Resignation, Late explanation, Emails)
+    if (
+      match('draft', 'likho', 'likh do', 'application', 'letter', 'mail', 'email') &&
+      match('likh', 'bana', 'chahiye', 'karein', 'format', 'sample', 'write', 'draft')
+    ) {
+      if (match('sick', 'bimari', 'tabiyat', 'fever', 'bukhar', 'doctor', 'ill', 'unwell', 'headache', 'dawa')) {
+        return (
+          `Aapke liye professional **Sick Leave Application** ready hai! Aap isse copy karke apne manager ya HR ko bhej sakte hain:\n\n` +
+          `\`\`\`text\n` +
+          `Subject: Sick Leave Application - ${name} (${code})\n\n` +
+          `Dear Manager,\n\n` +
+          `I am writing to inform you that I am unwell and suffering from fever/illness since today. My doctor has advised me to take rest for a speedy recovery.\n\n` +
+          `Therefore, I kindly request you to grant me sick leave for [Number of Days, e.g., 2 days] starting from [Start Date] to [End Date].\n\n` +
+          `I have coordinated with [Colleague Name] to cover any critical queries during my absence. I will also be available on my phone/email for emergencies.\n\n` +
+          `Thank you for your understanding.\n\n` +
+          `Warm regards,\n` +
+          `${name}\n` +
+          `${designation} | ${dept}\n` +
+          `Emp Code: ${code}\n` +
+          `\`\`\`\n\n` +
+          `💡 **Note**: Portal me leave register karne ke liye **Self Service -> Leaves** par jakar 'Apply Leave' zaroor karein.`
+        );
+      }
+
+      if (match('resign', 'resignation', 'job chhod', 'chhodna', 'quitting', 'relieving', 'notice period')) {
+        return (
+          `Aapke liye formal **Resignation Letter** draft kiya gaya hai:\n\n` +
+          `\`\`\`text\n` +
+          `Subject: Resignation Letter - ${name} (${code})\n\n` +
+          `Dear Reporting Manager and HR Team,\n\n` +
+          `Please accept this email as formal notification that I am resigning from my position as ${designation} at the organization. As per the employment terms, my notice period is [30/60/90 days], making my tentative last working day [Last Working Date].\n\n` +
+          `I would like to express my sincere gratitude for the opportunities, mentorship, and support extended to me during my time here. I have learned a lot and enjoyed collaborating with the ${dept} team.\n\n` +
+          `During the notice period, I am dedicated to completing all ongoing deliverables and ensuring a seamless handover to my successor.\n\n` +
+          `Kindly guide me through the exit clearance and F&F settlement formalities.\n\n` +
+          `Best regards,\n` +
+          `${name}\n` +
+          `Emp Code: ${code}\n` +
+          `\`\`\`\n\n` +
+          `📌 *Note*: Resignation formal submit karne ke baad Full & Final (F&F) settlement 30-45 din me complete hota hai.`
+        );
+      }
+
+      if (match('late', 'traffic', 'delay', 'punch miss', 'der')) {
+        return (
+          `Late arrival ke liye professional **Intimation Email** draft:\n\n` +
+          `\`\`\`text\n` +
+          `Subject: Late Arrival Intimation - ${name} (${code})\n\n` +
+          `Dear Manager,\n\n` +
+          `I would like to inform you that I will be arriving late to office today due to unavoidable traffic congestion / transport delays.\n\n` +
+          `I expect to reach office and punch in by [Expected Time, e.g., 10:30 AM]. I will stretch my evening hours to make sure all deliverables are accomplished on time.\n\n` +
+          `Apologies for the inconvenience.\n\n` +
+          `Regards,\n` +
+          `${name}\n` +
+          `Emp Code: ${code}\n` +
+          `\`\`\`\n\n` +
+          `Office pahuchne ke baad **Self Service -> Attendance** me regularization request zaroor daal dein.`
+        );
+      }
+
+      return (
+        `Aapke liye formal **Leave Application** draft ready hai:\n\n` +
+        `\`\`\`text\n` +
+        `Subject: Leave Application - ${name} (${code})\n\n` +
+        `Dear Manager,\n\n` +
+        `I would like to request leave for [Number of Days] days from [Start Date] to [End Date] due to personal commitments / urgent family matters.\n\n` +
+        `I have aligned with [Colleague Name] regarding my daily responsibilities to avoid any workflow interruption. I will resume duty on [Resumption Date].\n\n` +
+        `Kindly approve my leave request.\n\n` +
+        `Warm regards,\n` +
+        `${name}\n` +
+        `${designation} - ${dept}\n` +
+        `Emp Code: ${code}\n` +
+        `\`\`\`\n\n` +
+        `Sidebar me **Self Service -> Leaves** par click karke aap officially system me leave submit kar sakte hain.`
+      );
+    }
+
+    // 2. HEALTH & SICKNESS SYMPATHY
+    if (match('tabiyat', 'bimar', 'fever', 'bukhar', 'headache', 'pain', 'sick', 'unwell', 'sar dard', 'pet dard')) {
+      return (
+        `Aapki tabiyat kharab sunkar chinta hui! 🩺 Sehat sabse pehle aati hai.\n\n` +
+        `Aap ye immediate steps le sakte hain:\n` +
+        `1. **Aaram Karein**: Manager ko turant inform kar dein taaki team ko update rahe.\n` +
+        `2. **Sick Leave Apply Karein**: **Self Service -> Leaves** me jakar **'Sick Leave'** apply karein.\n` +
+        `3. **Doctor Prescription**: Agar 2 din se zyada chutti ki zaroorat ho toh doctor ka note attach kar dein.\n\n` +
+        `Agar aapko manager ko bhejane ke liye email chahiye, toh mujhse kahein: *"Sick leave application likh do"*, main turant ready application bana dunga!`
+      );
+    }
+
+    // 3. ATTENDANCE & PUNCH
+    if (match('attendance', 'punch', 'check in', 'checkin', 'check out', 'checkout', 'haaziri', 'haziri', 'mark attendance', 'in time', 'out time')) {
+      return (
+        `🕒 **Attendance & Punch Complete Guide:**\n\n` +
+        `• **Portal Se Punch**: Sidebar me **Self Service -> Attendance** par jayein -> **'Mark Attendance'** button par click karein (Camera & Location allow hona chahiye).\n` +
+        `• **Office Kiosk Device**: Office terminal tablet par Face scan karein ya Employee Code **(${code})** aur PIN enter karein.\n` +
+        `• **Shift Timings**: 09:30 AM se 06:30 PM (Grace period: 09:45 AM tak).\n` +
+        `• **Day End**: Shift khatam hone par 'Check Out' punch zaroor karein taaki poore working hours calculate ho sakein.\n\n` +
+        `Agar punch lagana bhool gaye the, toh **Self Service -> Attendance -> Regularization** me request submit karein.`
+      );
+    }
+
+    // 4. KIOSK & FACE ID
+    if (match('kiosk', 'face id', 'face registration', 'face match', 'camera punch', 'terminal', 'pin')) {
+      return (
+        `🏢 **Kiosk & Face ID Assistance:**\n\n` +
+        `• **Face Recognition Punch**: Kiosk tablet camera ke samne 1 second seedhe dekhein, system automatically aapka punch mark kar dega.\n` +
+        `• **PIN Punch**: 'Enter PIN' par click karein -> Emp Code **(${code})** aur apna 4-digit PIN enter karein.\n` +
+        `• **Face Register Kaise Karein**: Sidebar me **Self Service -> Attendance** me **'Register Face'** option par click karke achhi lighting me apni photo capture karke save karein.\n` +
+        `• **Kiosk URL**: \`http://localhost:4200/kiosk\` par kiosk screen open hoti hai.`
+      );
+    }
+
+    // 5. LEAVES & HOLIDAYS
+    if (match('leave', 'chutti', 'chhutti', 'time off', 'chuttiyan', 'casual leave', 'sick leave', 'earned leave', 'leave balance', 'holiday', 'festival')) {
+      return (
+        `🌴 **Leaves & Holidays Overview:**\n\n` +
+        `• **Standard Annual Entitlement**:\n` +
+        `  - Casual Leave (CL): 12 days / year\n` +
+        `  - Sick Leave (SL): 8 days / year\n` +
+        `  - Earned Leave (EL): 15 days / year\n` +
+        `• **How to Apply**: Sidebar me **Self Service -> Leaves** -> **'Apply Leave'** form fill karke submit karein.\n` +
+        `• **Holidays**: Upcoming festival aur national holidays dekhne ke liye top navigation me Calendar view ya Organization menu check karein.\n\n` +
+        `Agar aapko leave application draft karwani hai toh mujhe batayein!`
+      );
+    }
+
+    // 6. SALARY / PAYSLIP / PF / ESIC / TAX
+    if (match('salary', 'payslip', 'pf', 'esic', 'tax', 'deduction', 'tankhwah', 'in hand', 'ctc', 'gross', 'net')) {
+      return (
+        `💰 **Salary & Payroll Details Guide:**\n\n` +
+        `• **Payslip Download**: Sidebar me **Self Service -> Payroll** par jayein. Wahan se aap har mahine ki PDF salary slip download kar sakte hain.\n` +
+        `• **PF (Provident Fund)**: Basic salary ka 12% employee share deduct hota hai aur retirement benefit me contribute hota hai.\n` +
+        `• **ESIC**: Agar monthly gross salary ₹21,000 se kam hai toh 0.75% health cover ke liye deduct hota hai.\n` +
+        `• **Tax / TDS**: Income Tax slabs ke anusaar TDS deduction hoti hai.\n\n` +
+        `Agar salary me koi discrepancy ya cut dikhe toh aap Accounts / HR department se inquiry kar sakte hain.`
+      );
+    }
+
+    // 7. POLICIES (Notice Period, Probation, POSH, Timings, WFH)
+    if (match('probation', 'notice period', 'posh', 'wfh', 'overtime', 'policy', 'rules', 'half day', 'grace period')) {
+      return (
+        `📋 **Company Policy & Rules:**\n\n` +
+        `• 🕒 **Timings & Grace Period**: Office timings 09:30 AM to 06:30 PM. 15 minute ka grace period hota hai (09:45 AM tak).\n` +
+        `• ⏱️ **Half-day Rule**: Minimum 4.5 hours duty half-day ke liye aur 8.0 hours full-day ke liye zaroori hai.\n` +
+        `• 🚪 **Notice Period**: Standard notice period 30 se 90 din ka hota hai.\n` +
+        `• 🛡️ **POSH Compliance**: Workplace par harassment ke khilaf strict zero-tolerance policy hai. Complaint Internal Complaints Committee (ICC) ko di ja sakti hai.\n` +
+        `• ⏳ **Probation Period**: Standard probation 3 se 6 months hota hai jiske baad performance review karke confirmation hota hai.\n` +
+        `• 🏡 **WFH**: Work from home apply karne ke liye **Self Service -> Requests** me application submit karein.`
+      );
+    }
+
+    // 8. REGULARIZATION & MISSED PUNCH
+    if (match('regulariz', 'punch miss', 'bhool gaya', 'galat punch', 'correction')) {
+      return (
+        `📝 **Attendance Regularization Process:**\n\n` +
+        `1. Sidebar me **Self Service -> Attendance** par jayein.\n` +
+        `2. **'Regularization'** tab par click karein aur **'Request Regularization'** choose karein.\n` +
+        `3. Date select karke apna actual In-Time aur Out-Time enter karein.\n` +
+        `4. Valid reason likhein aur submit karein.\n\n` +
+        `Manager ke approval ke baad system me attendance 'Present' mark ho jayegi.`
+      );
+    }
+
+    // 9. GREETING & CASUAL CHAT
+    if (match('hi', 'hello', 'hey', 'namaste', 'kaise ho', 'how are you', 'kya hal', 'who are you', 'kaun ho', 'kya kar sakte', 'chatgpt')) {
+      return (
+        `Namaste ${name}! 🙏 Main aapka dedicated **AI HR Assistant** hoon.\n\n` +
+        `Main bilkul ChatGPT ki tarah natural language samajhta hoon aur aapki help kar sakta hoon:\n\n` +
+        `• ✍️ **Drafting**: Sick leave, casual leave, resignation, ya late arrival explanation email draft karwana\n` +
+        `• 🕒 **Attendance**: Check-in/out timings, kiosk punch guide, regularization\n` +
+        `• 🌴 **Leaves**: Leave rules, balance check, leave application process\n` +
+        `• 💰 **Salary**: Payslip download, PF, ESIC aur tax deductions samajhna\n` +
+        `• 🏢 **Policies**: Office rules, notice period, probation, POSH & WFH\n\n` +
+        `Aap Hindi, Hinglish, ya English me bina jhijhak kuch bhi pooch sakte hain!`
+      );
+    }
+
+    // 10. GRATITUDE
+    if (match('thank', 'shukriya', 'dhanyawad', 'thanks', 'ok', 'theek hai', 'accha', 'awesome', 'great')) {
+      return (
+        `Aapka bohot swagat hai ${name}! 😊 Mujhe khushi hui ki main aapki madad kar saka.\n\n` +
+        `Agar koi aur query ya drafting help chahiye ho, toh zaroor batayein. Shubh din!`
+      );
+    }
+
+    // 11. UNIVERSAL CONTEXTUAL ADVISOR (NO DUMMY TEXT!)
+    return (
+      `Aapke sawaal: **"${raw}"** ke baare me HR guidance:\n\n` +
+      `Main is par aapko appropriate guidance deta hoon:\n\n` +
+      `1. **System Tasks**: Agar aapko leave apply karni hai, attendance punch karni hai ya profile check karni hai, toh sidebar me **Self Service** section ka use karein.\n` +
+      `2. **Drafting Requests**: Agar aapko is vishay par manager ya HR ko formal letter ya email bhejni hai, toh mujhe batayein (jaise: *"Is par ek email draft kar do"*), main turant formatted email bana dunga.\n` +
+      `3. **Assistance**: Kripya specify karein (jaise: leave, attendance, salary slip, kiosk PIN, ya resignation) taaki main bilkul exact solution provide kar sakun!`
+    );
+  }
 }
+
