@@ -459,6 +459,55 @@ export class AiEmployeeAssistantService {
       );
     }
 
+    // 7.1. WRONG TIME / PUNCH MISMATCH / "CHECK-IN TIME GALAT BATA RAHE HO"
+    if (
+      (match('galat', 'wrong', 'sahi nahi', 'mismatch', 'theek nahi', 'incorrect', 'false', 'ghalat', 'different', 'change time', 'time error', 'galat bata') &&
+        match('time', 'check in', 'checkin', 'punch', 'in time', 'out time', 'attendance', 'bata rahe', 'timing', 'bata')) ||
+      match('galat time', 'time galat', 'check-in time galat', 'checkin time galat', 'in time galat', 'galat bata rahe', 'wrong time', 'wrong check in', 'punch galat', 'galat check', 'sahi time nahi')
+    ) {
+      return (
+        `Aapka Check-in Time agar portal par galat display ho raha hai, toh kripya chinta na karein! 🙏\n\n` +
+        `🔍 **Time Mismatch Dikhne Ke Kaaran:**\n` +
+        `1. **Timezone Difference (UTC vs IST)**: Kai baar database UTC (+00:00) me time save karta hai jabki Bharat me Indian Standard Time (IST +05:30) hota hai, jisse lagbhag 5.5 ghante ka difference dikh sakta hai.\n` +
+        `2. **Biometric / Kiosk Device Sync**: Machine ya browser network delay ki vajah se punch stamp galat record ho sakta hai.\n` +
+        `3. **Multiple Punches**: Agar aapne double punch kiya tha, toh galat punch pick ho sakta hai.\n\n` +
+        `🛠️ **Isko Theek (Regularize) Karne Ka Exact Tareeqa:**\n` +
+        `Aap apni attendance ko khud bina kisi penalty ke theek kar sakte hain:\n` +
+        `1. Sidebar me **Self Service -> Attendance** par jayein.\n` +
+        `2. **'Regularization'** tab par click karein aur **'Request Regularization'** choose karein.\n` +
+        `3. Date me **aaj ki date** select karein.\n` +
+        `4. Apna **Actual In-Time** (jis samay aap sach me office aaye the) enter karein.\n` +
+        `5. Reason me likhein: *"Punch time mismatch / Biometric sync correction"*.\n` +
+        `6. Submit karein. Manager ke approve karte hi attendance me exact correct time update ho jayega aur koi late mark ya salary deduction nahi lagega.\n\n` +
+        `📝 **Manager Ko Email Intimation (Copy Ready):**\n\n` +
+        `\`\`\`text\n` +
+        `Subject: Attendance Regularization Request (Punch Time Correction) - ${name} (${code})\n\n` +
+        `Dear Manager,\n\n` +
+        `I noticed a time discrepancy in my attendance check-in record for today. Due to a biometric/timezone sync delay, the system has logged an incorrect punch time.\n\n` +
+        `My actual check-in time at the office was: [Enter Actual Time, e.g., 09:30 AM].\n\n` +
+        `I have submitted an Attendance Regularization request on the Self Service portal. Kindly approve the same so my record reflects accurate duty hours.\n\n` +
+        `Thank you.\n\n` +
+        `Regards,\n` +
+        `${name}\n` +
+        `Emp Code: ${code}\n` +
+        `\`\`\``
+      );
+    }
+
+    // 7.2. COMPLAINT / MISUNDERSTANDING ("MAINE KYA PUCHA THA OR KYA BATA RAHA")
+    if (
+      match('kya pucha', 'kya bata raha', 'kuch bhi bol', 'sahi nahi bataya', 'wrong answer', 'galat jawab', 'ye kya hai', 'samajh nahi aaya', 'kya pucha tha')
+    ) {
+      return (
+        `I apologize! 🙏 Maafi chahta hoon agar pichhle jawab me misunderstanding hui.\n\n` +
+        `Main bilkul to-the-point aur exact madad karne ke liye ready hoon. Kripya batayein:\n\n` +
+        `• Agar aapka **Check-in / Punch time galat** show ho raha hai, toh aap sidebar me **Self Service -> Attendance -> Request Regularization** se apna actual time daal kar 1-minute me theek kar sakte hain.\n` +
+        `• Agar aapko koi **Application / Email draft** karwani hai (jaise Sick leave, Casual leave ya Resignation)?\n` +
+        `• Ya **Salary slip, PF, chutti (Leave), ya Kiosk PIN** ke baare me pooch rahe the?\n\n` +
+        `Aap bas ek line me batayein, main bilkul exact aur direct solution dunga!`
+      );
+    }
+
     // 8. REGULARIZATION & MISSED PUNCH
     if (match('regulariz', 'punch miss', 'bhool gaya', 'galat punch', 'correction')) {
       return (
@@ -493,13 +542,40 @@ export class AiEmployeeAssistantService {
       );
     }
 
-    // 11. UNIVERSAL CONTEXTUAL ADVISOR (NO DUMMY TEXT!)
+    // 11. CONVERSATIONAL SMART FALLBACK (NO ROBOTIC LISTS)
+    if (match('time', 'punch', 'check in', 'check-in', 'checkin', 'ghante', 'der', 'late')) {
+      return (
+        `Aapke timing ya attendance se jude sawaal ke liye:\n\n` +
+        `• Office standard timing 09:30 AM se 06:30 PM hai (15-min grace period till 09:45 AM).\n` +
+        `• Agar check-in/out time me koi gadbadi hai, toh aap sidebar me **Self Service -> Attendance -> Request Regularization** se apna actual time daal kar submit kar sakte hain.\n` +
+        `• Manager ke approve karte hi correct timing record ho jayegi.`
+      );
+    }
+
+    if (match('salary', 'paisa', 'rupaye', 'kaat', 'kat', 'slip', 'cut')) {
+      return (
+        `Salary ya deduction se related information:\n\n` +
+        `• Aap apna monthly payslip **Self Service -> Payroll** se download karke breakdown (Basic, HRA, PF 12%, ESIC) check kar sakte hain.\n` +
+        `• Agar kisi din ka salary galat kata hai, toh attendance regularization ya HR ticket raise karein.`
+      );
+    }
+
+    if (match('leave', 'chutti', 'chhutti', 'holiday')) {
+      return (
+        `Leave se related assistance:\n\n` +
+        `• Aap **Self Service -> Leaves** me jakar balance dekh sakte hain aur nayi leave apply kar sakte hain.\n` +
+        `• Agar manager ko email bhejna hai, toh mujhe batayein: *"Leave application draft kar do"*, main turant formal email bana dunga.`
+      );
+    }
+
     return (
-      `Aapke sawaal: **"${raw}"** ke baare me HR guidance:\n\n` +
-      `Main is par aapko appropriate guidance deta hoon:\n\n` +
-      `1. **System Tasks**: Agar aapko leave apply karni hai, attendance punch karni hai ya profile check karni hai, toh sidebar me **Self Service** section ka use karein.\n` +
-      `2. **Drafting Requests**: Agar aapko is vishay par manager ya HR ko formal letter ya email bhejni hai, toh mujhe batayein (jaise: *"Is par ek email draft kar do"*), main turant formatted email bana dunga.\n` +
-      `3. **Assistance**: Kripya specify karein (jaise: leave, attendance, salary slip, kiosk PIN, ya resignation) taaki main bilkul exact solution provide kar sakun!`
+      `Main aapki is baare me poori madad kar sakta hoon! 😊\n\n` +
+      `Aapko kis cheez me help chahiye:\n` +
+      `• **Attendance / Time Issue**: Punch galat hona ya regularization request karna\n` +
+      `• **Letter Drafting**: Sick leave, casual leave, ya resignation application banana\n` +
+      `• **Payroll / Payslip**: Salary slip download ya PF deduction samajhna\n` +
+      `• **Company Rules**: Timings, leave rules ya notice period\n\n` +
+      `Aap apna sawaal thoda sa detail me likhein, main turant exact solution dunga!`
     );
   }
 }
