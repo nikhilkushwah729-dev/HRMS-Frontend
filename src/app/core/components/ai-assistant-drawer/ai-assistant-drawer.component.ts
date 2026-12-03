@@ -39,7 +39,7 @@ interface ChatMessage {
         <div class="text-xs font-bold tracking-wide text-slate-100 group-hover:text-white leading-tight">
           AI HR Assistant
         </div>
-        <div class="text-[10px] text-emerald-400 font-medium">ChatGPT Powered</div>
+        <div class="text-[10px] text-emerald-400 font-medium">AI Powered</div>
       </div>
     </button>
 
@@ -206,7 +206,7 @@ interface ChatMessage {
             }
           </div>
 
-          <!-- Input Footer (ChatGPT-style multi-line box) -->
+          <!-- Input Footer (Multi-line input box) -->
           <footer class="p-3.5 bg-white border-t border-slate-200 shrink-0">
             <form (submit)="sendMessage($event)" class="relative flex flex-col gap-2">
               <div class="relative flex items-end gap-2 bg-slate-50 border border-slate-300 rounded-2xl p-1.5 focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20 transition-all shadow-inner">
@@ -216,7 +216,7 @@ interface ChatMessage {
                   name="userQuery"
                   (keydown)="onKeyDown($event)"
                   rows="2"
-                  placeholder="Ask anything... (e.g., 'Sick leave application draft kar do', 'Meri attendance status', 'PF deduction rules')"
+                  placeholder="Ask anything... (e.g., 'Draft a sick leave application', 'My attendance status', 'PF deduction rules')"
                   class="flex-1 bg-transparent text-slate-800 placeholder:text-slate-400 text-xs sm:text-sm px-3 py-2 resize-none focus:outline-none min-h-[44px] max-h-32"
                 ></textarea>
                 <button
@@ -233,7 +233,7 @@ interface ChatMessage {
               </div>
               <div class="flex items-center justify-between px-2 text-[10px] text-slate-400">
                 <span>Press <strong>Enter</strong> to send, <strong>Shift + Enter</strong> for new line</span>
-                <span>ChatGPT-Grade HR Intelligence</span>
+                <span>Enterprise HR Intelligence</span>
               </div>
             </form>
           </footer>
@@ -355,25 +355,25 @@ export class AiAssistantDrawerComponent {
   userQuery = '';
 
   suggestedPrompts = [
-    { icon: '✍️', label: 'Sick Leave Email', prompt: 'Bhai tabiyat kharab hai, ek professional sick leave application draft kar do manager ke liye' },
-    { icon: '🕒', label: 'Aaj ki Attendance', prompt: 'Meri aaj ki attendance status aur punch timings kya hain?' },
-    { icon: '🌴', label: 'Leave Balance & Rules', prompt: 'Mera remaining leave balance kitna hai aur leave apply kaise karein?' },
-    { icon: '💰', label: 'Salary Slip & PF Guide', prompt: 'Latest salary slip download kaise karein aur PF deduction kaise calculate hoti hai?' },
-    { icon: '🚪', label: 'Resignation Letter', prompt: 'Ek professional resignation letter draft karo notice period ke sath' },
-    { icon: '🏢', label: 'Late Punch Explanation', prompt: 'Traffic delay ki vajah se late arrival intimation email draft kar do' },
-    { icon: '🖥️', label: 'Kiosk & Face ID Help', prompt: 'Kiosk terminal par face scan ya PIN se attendance punch kaise karein?' },
-    { icon: '📋', label: 'Office Policies', prompt: 'Company ke shift timings, grace period, probation aur half day rules kya hain?' },
+    { icon: '✍️', label: 'Sick Leave Email', prompt: 'Please draft a formal sick leave application for my manager due to illness' },
+    { icon: '🕒', label: 'Today\'s Attendance', prompt: 'What is my attendance status and punch timing for today?' },
+    { icon: '🌴', label: 'Leave Balances', prompt: 'What are my remaining leave balances and how do I apply for leave?' },
+    { icon: '💰', label: 'Salary & PF Guide', prompt: 'How do I download my latest payslip and how is PF calculated?' },
+    { icon: '🚪', label: 'Resignation Letter', prompt: 'Please draft a formal resignation letter with standard notice period' },
+    { icon: '🏢', label: 'Late Arrival Email', prompt: 'Please draft a late arrival intimation email due to transit delays' },
+    { icon: '🖥️', label: 'Kiosk & Face ID', prompt: 'How do I punch attendance using Face Recognition or PIN on the Kiosk terminal?' },
+    { icon: '📋', label: 'Company Policies', prompt: 'What are the company shift timings, grace period, probation, and leave rules?' },
   ];
 
   initialGreeting =
-    'Namaste! 🙏 Main aapka dedicated **AI HR Assistant** hoon.\n\n' +
-    'Main bilkul ChatGPT ki tarah HR, workplace queries, aur email drafting me aapki madad kar sakta hoon:\n\n' +
-    '• ✍️ **Formal Applications**: Sick leave, casual leave, resignation letter, ya late arrival explanation draft karwana\n' +
-    '• 🕒 **Live Haaziri & Timings**: Check-in/out punch timings, kiosk PIN help, missed punch regularization\n' +
-    '• 🌴 **Leaves & Balances**: CL, SL, EL entitlements aur leave application workflow\n' +
-    '• 💰 **Salary & Compensation**: Payslip download, PF, ESIC deductions, aur tax guidance\n' +
-    '• 📋 **Company Rules**: Shift timings, grace period, notice period aur POSH policy\n\n' +
-    'Aap Hindi, Hinglish, ya English me bina jhijhak pooch sakte hain!';
+    'Hello! 👋 I am your enterprise **AI HR Assistant**.\n\n' +
+    'I can assist you with HR inquiries, workplace guidelines, and formal communications:\n\n' +
+    '• ✍️ **Formal Applications**: Draft sick leave, casual leave, resignation, or late arrival explanation emails\n' +
+    '• 🕒 **Attendance & Timings**: Check-in/out punch timestamps, kiosk help, and missed punch regularization\n' +
+    '• 🌴 **Leaves & Balances**: Casual, sick, and earned leave entitlements and application workflows\n' +
+    '• 💰 **Payroll & Deductions**: Payslip downloads, PF calculations, ESIC deductions, and tax guidelines\n' +
+    '• 📋 **Organizational Policies**: Standard work hours, grace periods, probation rules, and workplace policies\n\n' +
+    'How may I assist you today?';
 
   messages = signal<ChatMessage[]>([
     {
@@ -486,8 +486,8 @@ export class AiAssistantDrawerComponent {
       },
       error: () => {
         const errText =
-          'Namaste! Main aapki HR queries me poori madad karne ke liye tayyar hoon.\n\n' +
-          'Aap mujhse leaves, attendance status, payslips, ya email drafting ke baare me pooch sakte hain!';
+          'Hello! I am here to assist you with any HR-related queries.\n\n' +
+          'Feel free to ask about attendance records, leave balances, payslip downloads, company policies, or drafting formal emails.';
         this.messages.update((msgs) => [
           ...msgs,
           {
