@@ -379,8 +379,28 @@ export class AttendanceService {
             date: String(raw?.date ?? raw?.attendance_date ?? new Date().toISOString().slice(0, 10)),
             check_in: raw?.checkInTime ?? raw?.check_in ?? raw?.checkIn ?? null,
             check_out: raw?.checkOutTime ?? raw?.check_out ?? raw?.checkOut ?? null,
-            check_in_photo: this.normalizeAssetUrl(raw?.checkInPhoto ?? raw?.check_in_photo ?? null),
-            check_out_photo: this.normalizeAssetUrl(raw?.checkOutPhoto ?? raw?.check_out_photo ?? null),
+            check_in_photo: this.normalizeAssetUrl(
+                raw?.checkInPhoto ??
+                raw?.check_in_photo ??
+                raw?.checkInSelfie ??
+                raw?.check_in_selfie ??
+                raw?.checkInImage ??
+                raw?.check_in_image ??
+                raw?.inPhoto ??
+                raw?.in_photo ??
+                null
+            ),
+            check_out_photo: this.normalizeAssetUrl(
+                raw?.checkOutPhoto ??
+                raw?.check_out_photo ??
+                raw?.checkOutSelfie ??
+                raw?.check_out_selfie ??
+                raw?.checkOutImage ??
+                raw?.check_out_image ??
+                raw?.outPhoto ??
+                raw?.out_photo ??
+                null
+            ),
             work_hours: raw?.workHours ?? raw?.work_hours ?? null,
             net_work_hours: raw?.netWorkHours ?? raw?.net_work_hours ?? null,
             total_break_min: Number(raw?.totalBreakMin ?? raw?.total_break_min ?? 0),
@@ -388,6 +408,14 @@ export class AttendanceService {
             selfie_url: this.normalizeAssetUrl(
                 raw?.selfieUrl ??
                 raw?.selfie_url ??
+                raw?.markPhoto ??
+                raw?.mark_photo ??
+                raw?.attendancePhoto ??
+                raw?.attendance_photo ??
+                raw?.imageUrl ??
+                raw?.image_url ??
+                parsedDeviceInfo?.selfieUrl ??
+                parsedDeviceInfo?.imageUrl ??
                 raw?.checkInPhoto ??
                 raw?.check_in_photo ??
                 raw?.checkOutPhoto ??

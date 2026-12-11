@@ -115,4 +115,82 @@ describe('AttendanceDataTableComponent (UI Rebuild Spec)', () => {
     };
     expect(component.getFaceMatchScore(recordWithoutMatch)).toBeNull();
   });
+
+  it('should render check-in and check-out mark photos and open preview modal on click', () => {
+    const recordsWithPhotos: AttendanceRecord[] = [
+      {
+        ...mockRecords[0],
+        check_in_photo: 'https://example.com/in.jpg',
+        check_out_photo: 'https://example.com/out.jpg',
+        selfie_url: 'https://example.com/in.jpg',
+        employee: {
+          id: 1,
+          firstName: 'Aarav',
+          lastName: 'Sharma',
+          email: 'aarav@example.com',
+          department: 'Engineering',
+        },
+      },
+      {
+        ...mockRecords[1],
+        check_in_photo: null,
+        check_out_photo: null,
+        selfie_url: 'https://example.com/mark.jpg',
+        employee: {
+          id: 2,
+          firstName: 'Priya',
+          lastName: 'Verma',
+          email: 'priya@example.com',
+          department: 'HR',
+        },
+      },
+    ];
+
+    component.records.set(recordsWithPhotos);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const thumbnails = compiled.querySelectorAll('tbody button img');
+    expect(thumbnails.length).toBe(3);
+
+    expect(component.getMarkPhotos(recordsWithPhotos[0]).map((p) => p.shortLabel)).toEqual(['IN', 'OUT']);
+    expect(component.getMarkPhotos(recordsWithPhotos[1]).map((p) => p.shortLabel)).toEqual(['MARK']);
+
+    const photoButtons = compiled.querySelectorAll('tbody td:last-child button');
+    expect(photoButtons.length).toBe(3);
+    (photoButtons[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(component.previewState()).not.toBeNull();
+    expect(component.previewState()?.activeIndex).toBe(1);
+    expect(compiled.querySelector('[role="dialog"]')).toBeTruthy();
+
+    component.closePhotoPreview();
+    fixture.detectChanges();
+    expect(component.previewState()).toBeNull();
+  });
+
+  it('should gracefully handle broken mark photo URLs and missing photos', () => {
+    const recordWithBrokenPhoto: AttendanceRecord = {
+      ...mockRecords[0],
+      check_in_photo: 'https://example.com/broken.jpg',
+      selfie_url: 'https://example.com/broken.jpg',
+    };
+
+    component.records.set([recordWithBrokenPhoto, mockRecords[1]]);
+    fixture.detectChanges();
+
+    component.onImageError('https://example.com/broken.jpg');
+    fixture.detectChanges();
+
+    expect(component.isImageBroken('https://example.com/broken.jpg')).toBeTrue();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('No photo');
+  });
+
+  it('should keep pageSize numeric when changed', () => {
+    component.onPageSizeChange('25');
+    expect(component.pageSize).toBe(25);
+    expect(component.currentPage).toBe(1);
+  });
 });

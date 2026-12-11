@@ -71,13 +71,22 @@ export function mapAttendanceDtoToModel(dto: any): AttendanceRecord | null {
     date: String(date),
     check_in: dto.checkIn ?? dto.checkInTime ?? null,
     check_out: dto.checkOut ?? dto.checkOutTime ?? null,
-    check_in_photo: dto.checkInPhoto ?? null,
-    check_out_photo: dto.checkOutPhoto ?? null,
+    check_in_photo: dto.checkInPhoto ?? dto.check_in_photo ?? null,
+    check_out_photo: dto.checkOutPhoto ?? dto.check_out_photo ?? null,
     work_hours: parseNumberOrNull(dto.workHours),
     net_work_hours: parseNumberOrNull(dto.netWorkHours),
     total_break_min: Number(dto.totalBreakMin ?? 0),
     status: dto.status ?? 'present',
-    selfie_url: dto.selfieUrl ?? null,
+    selfie_url:
+      dto.selfieUrl ??
+      dto.selfie_url ??
+      dto.markPhoto ??
+      dto.mark_photo ??
+      dto.checkInPhoto ??
+      dto.check_in_photo ??
+      dto.checkOutPhoto ??
+      dto.check_out_photo ??
+      null,
     is_late: Boolean(dto.isLate ?? false),
     is_half_day: Boolean(dto.isHalfDay ?? false),
     shift_id: dto.shiftId ? Number(dto.shiftId) : undefined,

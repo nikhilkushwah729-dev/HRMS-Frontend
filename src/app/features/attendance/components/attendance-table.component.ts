@@ -5,12 +5,21 @@ import {
   inject,
   computed,
   Input,
+  HostListener,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AttendanceService, AttendanceRecord, AttendanceFilter } from '../../../core/services/attendance.service';
 import { UiSelectAdvancedComponent, SelectOption } from '../../../core/components/ui/ui-select-advanced.component';
 import { finalize } from 'rxjs';
+
+export interface AttendanceMarkPhoto {
+  type: 'in' | 'out' | 'mark';
+  shortLabel: string;
+  label: string;
+  url: string;
+  timestamp?: string | null;
+}
 
 @Component({
   selector: 'app-attendance-table',
@@ -74,7 +83,7 @@ import { finalize } from 'rxjs';
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Work Hours</th>
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Face Match</th>
-              <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Selfie / Image</th>
+              <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Mark Photo</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 text-xs">
@@ -96,7 +105,12 @@ import { finalize } from 'rxjs';
                   <td class="px-5 py-4"><div class="h-3 w-14 rounded bg-slate-200"></div></td>
                   <td class="px-5 py-4"><div class="h-5 w-18 rounded-full bg-slate-200"></div></td>
                   <td class="px-5 py-4"><div class="h-5 w-12 rounded-full bg-slate-200"></div></td>
-                  <td class="px-5 py-4"><div class="h-8 w-8 rounded-md bg-slate-200"></div></td>
+                  <td class="px-5 py-4">
+                    <div class="flex items-center gap-2">
+                      <div class="h-10 w-10 rounded-lg bg-slate-200"></div>
+                      <div class="h-10 w-10 rounded-lg bg-slate-100"></div>
+                    </div>
+                  </td>
                 </tr>
               }
             } @else if (paginatedRecords().length === 0) {
@@ -116,19 +130,28 @@ import { finalize } from 'rxjs';
                 <tr class="hover:bg-slate-50/70 transition-colors">
                   <td class="px-5 py-3.5">
                     <div class="flex items-center gap-3">
-                      <div class="h-8 w-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">
-                        {{ getInitials(record) }}
+                      <div class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs border border-indigo-200/60">
+                        @if (record.employee?.avatar && !isImageBroken(record.employee?.avatar)) {
+                          <img
+                            [src]="record.employee?.avatar"
+                            [alt]="getEmployeeName(record)"
+                            (error)="onImageError(record.employee?.avatar)"
+                            class="h-full w-full object-cover"
+                          />
+                        } @else {
+                          <span>{{ getInitials(record) }}</span>
+                        }
                       </div>
-                      <div class="flex flex-col">
-                        <span class="font-semibold text-slate-900">{{ getEmployeeName(record) }}</span>
-                        <span class="text-[10px] text-slate-400">{{ record.employee?.department || 'General' }}</span>
+                      <div class="flex flex-col min-w-0">
+                        <span class="font-semibold text-slate-900 truncate">{{ getEmployeeName(record) }}</span>
+                        <span class="text-[10px] text-slate-400 truncate">{{ record.employee?.department || 'General' }}</span>
                       </div>
                     </div>
                   </td>
-                  <td class="px-5 py-3.5 text-slate-700 font-medium">
+                  <td class="px-5 py-3.5 text-slate-700 font-medium whitespace-nowrap">
                     {{ record.date | date:'mediumDate' }}
                   </td>
-                  <td class="px-5 py-3.5">
+                  <td class="px-5 py-3.5 whitespace-nowrap">
                     <div class="flex flex-col">
                       <span class="font-semibold text-slate-900">{{ record.check_in ? (record.check_in | date:'shortTime') : '--:--' }}</span>
                       @if (record.is_late) {
@@ -136,13 +159,13 @@ import { finalize } from 'rxjs';
                       }
                     </div>
                   </td>
-                  <td class="px-5 py-3.5 font-semibold text-slate-900">
+                  <td class="px-5 py-3.5 font-semibold text-slate-900 whitespace-nowrap">
                     {{ record.check_out ? (record.check_out | date:'shortTime') : '--:--' }}
                   </td>
-                  <td class="px-5 py-3.5 font-bold text-indigo-600">
+                  <td class="px-5 py-3.5 font-bold text-indigo-600 whitespace-nowrap">
                     {{ formatHours(record.work_hours || 0) }}
                   </td>
-                  <td class="px-5 py-3.5">
+                  <td class="px-5 py-3.5 whitespace-nowrap">
                     <span
                       class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold capitalize shadow-xs"
                       [ngClass]="getStatusClass(record.status)"
@@ -151,7 +174,7 @@ import { finalize } from 'rxjs';
                       {{ record.status ? record.status.replace('_', ' ') : 'present' }}
                     </span>
                   </td>
-                  <td class="px-5 py-3.5">
+                  <td class="px-5 py-3.5 whitespace-nowrap">
                     @if (getFaceMatchScore(record)) {
                       <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
                         <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -162,12 +185,49 @@ import { finalize } from 'rxjs';
                     }
                   </td>
                   <td class="px-5 py-3.5">
-                    @if (getTimeInImage(record)) {
-                      <div class="relative inline-block">
-                        <img [src]="getTimeInImage(record)" class="h-8 w-8 rounded-md object-cover border border-slate-200 shadow-xs" />
+                    @let photos = getMarkPhotos(record);
+                    @if (photos.length > 0) {
+                      <div class="flex items-center gap-2">
+                        @for (photo of photos; track photo.type + '-' + photo.url; let idx = $index) {
+                          @if (!isImageBroken(photo.url)) {
+                            <button
+                              type="button"
+                              (click)="openPhotoPreview(record, idx)"
+                              [title]="photo.label + ' — Click to view full photo'"
+                              class="group relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs transition-all hover:scale-105 hover:border-indigo-400 hover:ring-2 hover:ring-indigo-500/20 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                              <img
+                                [src]="photo.url"
+                                [alt]="photo.label"
+                                (error)="onImageError(photo.url)"
+                                class="h-full w-full object-cover"
+                              />
+                              <span
+                                class="absolute inset-x-0 bottom-0 text-[8px] font-black uppercase tracking-wider text-white text-center leading-tight py-[1px]"
+                                [ngClass]="{
+                                  'bg-emerald-600/90': photo.type === 'in',
+                                  'bg-rose-600/90': photo.type === 'out',
+                                  'bg-indigo-600/90': photo.type === 'mark'
+                                }"
+                              >
+                                {{ photo.shortLabel }}
+                              </span>
+                            </button>
+                          } @else {
+                            <div
+                              [title]="photo.label + ' unavailable'"
+                              class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400"
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                              <span class="text-[7px] font-bold uppercase">{{ photo.shortLabel }}</span>
+                            </div>
+                          }
+                        }
                       </div>
                     } @else {
-                      <span class="text-[10px] text-slate-300 font-medium">--</span>
+                      <span class="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1 text-[10px] font-medium text-slate-400 border border-slate-100">
+                        No photo
+                      </span>
                     }
                   </td>
                 </tr>
@@ -183,12 +243,12 @@ import { finalize } from 'rxjs';
               <span>Show</span>
               <select
                 [(ngModel)]="pageSize"
-                (change)="currentPage = 1"
+                (ngModelChange)="onPageSizeChange($event)"
                 class="px-2 py-1 border border-slate-200 rounded-md bg-white text-xs font-semibold text-slate-700 outline-none focus:border-indigo-500"
               >
-                <option [value]="10">10</option>
-                <option [value]="25">25</option>
-                <option [value]="50">50</option>
+                <option [ngValue]="10">10</option>
+                <option [ngValue]="25">25</option>
+                <option [ngValue]="50">50</option>
               </select>
               <span>entries</span>
               <span class="ml-3 text-slate-400">
@@ -219,6 +279,140 @@ import { finalize } from 'rxjs';
         }
       </div>
     </div>
+
+    <!-- Mark Photo Preview Lightbox Modal -->
+    @if (previewState(); as modal) {
+      @let activePhoto = modal.photos[modal.activeIndex];
+      <div
+        class="fixed inset-0 z-[10050] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Attendance Mark Photo Preview"
+      >
+        <div class="fixed inset-0" (click)="closePhotoPreview()"></div>
+        <div class="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <!-- Modal Header -->
+          <div class="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-3.5">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                @if (modal.record.employee?.avatar && !isImageBroken(modal.record.employee?.avatar)) {
+                  <img
+                    [src]="modal.record.employee?.avatar"
+                    [alt]="getEmployeeName(modal.record)"
+                    (error)="onImageError(modal.record.employee?.avatar)"
+                    class="h-full w-full object-cover"
+                  />
+                } @else {
+                  <span>{{ getInitials(modal.record) }}</span>
+                }
+              </div>
+              <div class="min-w-0">
+                <h3 class="truncate text-sm font-bold text-slate-900">{{ getEmployeeName(modal.record) }}</h3>
+                <p class="text-[11px] text-slate-500">
+                  {{ modal.record.date | date:'mediumDate' }}
+                  @if (modal.record.employee?.department) {
+                    <span> · {{ modal.record.employee?.department }}</span>
+                  }
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              (click)="closePhotoPreview()"
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+              aria-label="Close photo preview"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Photo Switcher Tabs when multiple photos exist -->
+          @if (modal.photos.length > 1) {
+            <div class="flex items-center gap-2 border-b border-slate-100 bg-white px-5 py-2.5">
+              @for (item of modal.photos; track item.type + '-' + item.url; let i = $index) {
+                <button
+                  type="button"
+                  (click)="setPreviewPhotoIndex(i)"
+                  class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all"
+                  [ngClass]="
+                    modal.activeIndex === i
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  "
+                >
+                  <span
+                    class="h-2 w-2 rounded-full"
+                    [ngClass]="{
+                      'bg-emerald-400': item.type === 'in',
+                      'bg-rose-400': item.type === 'out',
+                      'bg-indigo-400': item.type === 'mark'
+                    }"
+                  ></span>
+                  {{ item.label }}
+                  @if (item.timestamp) {
+                    <span class="opacity-75">({{ item.timestamp | date:'shortTime' }})</span>
+                  }
+                </button>
+              }
+            </div>
+          }
+
+          <!-- Preview Image Stage -->
+          <div class="bg-slate-950/95 p-4 flex flex-col items-center justify-center min-h-[280px]">
+            @if (activePhoto && !isImageBroken(activePhoto.url)) {
+              <img
+                [src]="activePhoto.url"
+                [alt]="activePhoto.label"
+                (error)="onImageError(activePhoto.url)"
+                class="max-h-[55vh] w-auto max-w-full rounded-xl object-contain shadow-lg"
+              />
+            } @else {
+              <div class="flex flex-col items-center justify-center gap-2 py-12 text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                <p class="text-xs font-semibold">Mark photo could not be loaded</p>
+              </div>
+            }
+          </div>
+
+          <!-- Modal Footer Metadata -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              @if (activePhoto) {
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
+                  [ngClass]="{
+                    'bg-emerald-600': activePhoto.type === 'in',
+                    'bg-rose-600': activePhoto.type === 'out',
+                    'bg-indigo-600': activePhoto.type === 'mark'
+                  }"
+                >
+                  {{ activePhoto.label }}
+                </span>
+              }
+              <span
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold capitalize"
+                [ngClass]="getStatusClass(modal.record.status)"
+              >
+                {{ modal.record.status ? modal.record.status.replace('_', ' ') : 'present' }}
+              </span>
+              @if (getFaceMatchScore(modal.record)) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                  Face Match: {{ getFaceMatchScore(modal.record) }}
+                </span>
+              }
+            </div>
+            <div class="flex items-center gap-4 text-[11px] font-semibold text-slate-600">
+              <span>In: {{ modal.record.check_in ? (modal.record.check_in | date:'shortTime') : '--:--' }}</span>
+              <span>Out: {{ modal.record.check_out ? (modal.record.check_out | date:'shortTime') : '--:--' }}</span>
+              <span>Work: {{ formatHours(modal.record.work_hours || 0) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
   `,
   styles: [],
 })
@@ -229,6 +423,12 @@ export class AttendanceDataTableComponent implements OnInit {
   
   records = signal<AttendanceRecord[]>([]);
   loading = signal<boolean>(true);
+  failedImageUrls = signal<Set<string>>(new Set());
+  previewState = signal<{
+    record: AttendanceRecord;
+    photos: AttendanceMarkPhoto[];
+    activeIndex: number;
+  } | null>(null);
   
   searchQuery = '';
   statusFilter = '';
@@ -244,6 +444,13 @@ export class AttendanceDataTableComponent implements OnInit {
     { label: 'Half Day', value: 'half_day' },
     { label: 'On Leave', value: 'on_leave' },
   ];
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey() {
+    if (this.previewState()) {
+      this.closePhotoPreview();
+    }
+  }
 
   ngOnInit() {
     this.loadRecords();
@@ -272,7 +479,7 @@ export class AttendanceDataTableComponent implements OnInit {
     if (q) {
       list = list.filter(r => 
         this.getEmployeeName(r).toLowerCase().includes(q) ||
-        r.date.includes(q)
+        (r.date || '').toLowerCase().includes(q)
       );
     }
 
@@ -284,15 +491,18 @@ export class AttendanceDataTableComponent implements OnInit {
   });
 
   get totalPages(): number {
-    return Math.max(1, Math.ceil(this.filteredRecords().length / this.pageSize));
+    const size = Math.max(1, Number(this.pageSize) || 10);
+    return Math.max(1, Math.ceil(this.filteredRecords().length / size));
   }
 
   get startIndex(): number {
-    return (this.currentPage - 1) * this.pageSize;
+    const size = Math.max(1, Number(this.pageSize) || 10);
+    return (this.currentPage - 1) * size;
   }
 
   get endIndex(): number {
-    return Math.min(this.startIndex + this.pageSize, this.filteredRecords().length);
+    const size = Math.max(1, Number(this.pageSize) || 10);
+    return Math.min(this.startIndex + size, this.filteredRecords().length);
   }
 
   paginatedRecords = computed(() => {
@@ -301,6 +511,11 @@ export class AttendanceDataTableComponent implements OnInit {
   });
 
   onFilterChange() {
+    this.currentPage = 1;
+  }
+
+  onPageSizeChange(newSize: number | string) {
+    this.pageSize = Math.max(1, Number(newSize) || 10);
     this.currentPage = 1;
   }
 
@@ -319,7 +534,7 @@ export class AttendanceDataTableComponent implements OnInit {
 
   getInitials(record: AttendanceRecord): string {
     const name = this.getEmployeeName(record);
-    return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+    return name.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
   }
 
   getStatusClass(status: string) {
@@ -340,8 +555,83 @@ export class AttendanceDataTableComponent implements OnInit {
     return `${h}h ${m}m`;
   }
 
+  getMarkPhotos(record: AttendanceRecord): AttendanceMarkPhoto[] {
+    const photos: AttendanceMarkPhoto[] = [];
+
+    if (record.check_in_photo) {
+      photos.push({
+        type: 'in',
+        shortLabel: 'IN',
+        label: 'Check In Photo',
+        url: record.check_in_photo,
+        timestamp: record.check_in,
+      });
+    }
+
+    if (record.check_out_photo) {
+      photos.push({
+        type: 'out',
+        shortLabel: 'OUT',
+        label: 'Check Out Photo',
+        url: record.check_out_photo,
+        timestamp: record.check_out,
+      });
+    }
+
+    if (photos.length === 0 && record.selfie_url) {
+      photos.push({
+        type: 'mark',
+        shortLabel: 'MARK',
+        label: 'Mark Photo',
+        url: record.selfie_url,
+        timestamp: record.check_in || record.check_out,
+      });
+    }
+
+    return photos;
+  }
+
   getTimeInImage(record: AttendanceRecord): string | null {
-    return record.check_in_photo || record.selfie_url || null;
+    return record.check_in_photo || record.selfie_url || record.check_out_photo || null;
+  }
+
+  onImageError(url?: string | null) {
+    if (!url) return;
+    this.failedImageUrls.update((prev) => {
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  }
+
+  isImageBroken(url?: string | null): boolean {
+    if (!url) return true;
+    return this.failedImageUrls().has(url);
+  }
+
+  openPhotoPreview(record: AttendanceRecord, index = 0) {
+    const photos = this.getMarkPhotos(record);
+    if (!photos.length) return;
+    const safeIndex = Math.max(0, Math.min(index, photos.length - 1));
+    this.previewState.set({
+      record,
+      photos,
+      activeIndex: safeIndex,
+    });
+  }
+
+  setPreviewPhotoIndex(index: number) {
+    const current = this.previewState();
+    if (!current) return;
+    const safeIndex = Math.max(0, Math.min(index, current.photos.length - 1));
+    this.previewState.set({
+      ...current,
+      activeIndex: safeIndex,
+    });
+  }
+
+  closePhotoPreview() {
+    this.previewState.set(null);
   }
 
   getFaceMatchScore(record: AttendanceRecord): string | null {
