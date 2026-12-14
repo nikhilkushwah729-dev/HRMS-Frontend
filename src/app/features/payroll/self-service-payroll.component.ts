@@ -99,7 +99,7 @@ import { ToastService } from '../../core/services/toast.service';
                     @for (item of dashboard()?.payslips || []; track item.id) {
                       <tr>
                         <td class="px-4 py-4 text-sm font-black text-slate-900">{{ item.month }} {{ item.year }}</td>
-                        <td class="px-4 py-4 text-sm text-slate-600">{{ (item.gross_salary || (item.basic_salary + item.hra + item.allowances + item.bonus + item.overtime)) | currency:'INR':'symbol':'1.0-0' }}</td>
+                        <td class="px-4 py-4 text-sm text-slate-600">{{ (item.gross_salary || ((item.basic_salary || 0) + (item.hra || 0) + (item.allowances || 0) + (item.bonus || 0) + (item.overtime || 0))) | currency:'INR':'symbol':'1.0-0' }}</td>
                         <td class="px-4 py-4 text-sm font-black text-slate-900">{{ item.net_salary | currency:'INR':'symbol':'1.0-0' }}</td>
                         <td class="px-4 py-4">
                           <span class="rounded-full px-3 py-1 text-xs font-black" [ngClass]="statusBadge(item.status)">

@@ -228,12 +228,11 @@ type CalendarCell = {
                   <h2 class="text-lg font-black text-slate-900">Leave Calendar</h2>
                   <p class="mt-1 text-sm text-slate-500">A month view of approved and pending leave dates.</p>
                 </div>
-                <div class="flex items-center gap-1">
+                <div class="flex items-center gap-2">
                   <button type="button" (click)="shiftMonth(-1)" class="rounded border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50" aria-label="Previous month">&lsaquo;</button>
+                  <div class="text-sm font-black text-slate-700">{{ monthLabel() }}</div>
                   <button type="button" (click)="shiftMonth(1)" class="rounded border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50" aria-label="Next month">&rsaquo;</button>
                 </div>
-              </div>
-                <div class="text-sm font-black text-slate-700">{{ monthLabel() }}</div>
               </div>
               <div class="mt-4 grid grid-cols-7 gap-2 text-center text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">
                 @for (day of weekLabels; track day) { <div>{{ day }}</div> }
