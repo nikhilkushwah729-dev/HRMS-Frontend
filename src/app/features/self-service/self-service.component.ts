@@ -36,7 +36,7 @@ import { FaceRecognitionService } from '../../core/services/face-recognition.ser
 // Models
 import { User } from '../../core/models/auth.model';
 import confetti from 'canvas-confetti';
-import { TodayAttendance } from '../../core/services/attendance.service';
+import { TodayAttendance, AttendanceStats } from '../../core/services/attendance.service';
 import { Timesheet } from '../../core/services/timesheet.service';
 import { Organization, OrganizationHoliday } from '../../core/services/organization.service';
 import { GeoFenceSettings, AttendanceShift } from '../../core/services/attendance.service';
@@ -167,16 +167,17 @@ interface HolidayCalendarItem {
           </div>
 
           <div class="min-w-0 xl:col-span-5 xl:row-span-3">
-              <div class="grid h-full grid-cols-1 gap-4 xl:grid-rows-[1.9fr_1.1fr]">
+              <div class="grid h-full grid-cols-1 gap-4 xl:grid-rows-[auto_1fr]">
                 <app-ess-attendance-center
                   [todayStatus]="todayStatus()"
-                  class="block h-full min-h-[260px]">
+                  [monthStats]="monthlyAttendanceStats()"
+                  class="block h-full">
                 </app-ess-attendance-center>
 
                 <app-ess-leave-balance
                   [balances]="leaveBalances()"
                   (requestLeave)="navigateTo('/leaves')"
-                  class="block h-full min-h-[190px]">
+                  class="block h-full min-h-[175px]">
                 </app-ess-leave-balance>
               </div>
           </div>
@@ -312,6 +313,7 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
   currentUser = signal<User | null>(null);
   currentTime = signal<string>(new Date().toLocaleTimeString(this.languageService.currentLanguage().locale, { hour: '2-digit', minute: '2-digit' }));
   todayStatus = signal<TodayAttendance | null>(null);
+  monthlyAttendanceStats = signal<AttendanceStats | null>(null);
   leaveBalances = signal<any[]>([]);
   totalLeaveBalance = signal<number>(0);
   recentAttendance = signal<AttendanceRecord[]>([]);
@@ -442,6 +444,17 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
         tone: 'border-rose-100 bg-rose-50/50'
       });
     }
+    const monthStats = this.monthlyAttendanceStats();
+    const monthOvertime = Number(monthStats?.overtime_hours || 0);
+    const monthUndertime = Number(monthStats?.undertime_hours || 0);
+    if (monthOvertime > 0 || monthUndertime > 0) {
+      list.push({
+        id: 'ot-ut',
+        name: 'Monthly Time Balance',
+        message: `Overtime ${monthOvertime.toFixed(1)}h · Undertime ${monthUndertime.toFixed(1)}h logged this month.`,
+        tone: monthUndertime > monthOvertime ? 'border-amber-100 bg-amber-50/50' : 'border-teal-100 bg-teal-50/50'
+      });
+    }
     if (list.length < 3) {
       list.push({
         id: 'well',
@@ -491,12 +504,16 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
 
     const iso = day.iso;
     const record = this.calendarAttendance().find((r) => this.tryIsoDate(r.date) === iso);
+    const worked = Number(record?.work_hours ?? 0);
+    const overtime = Number(record?.overtime_hours ?? 0);
+    const undertime = Number(record?.undertime_hours ?? 0);
 
     return [
       { label: this.tOr('selfService.calendar.status', 'Status'), value: day.label || this.tOr('selfService.notAvailable', 'Not Available') },
       { label: this.tOr('selfService.calendar.checkIn', 'Check-In'), value: record?.check_in ? new Date(record.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : this.tOr('selfService.notAvailable', 'Not Available') },
-      { label: this.tOr('selfService.calendar.duration', 'Duration'), value: record?.work_hours ? `${record.work_hours}H` : '0H' },
-      { label: this.tOr('selfService.calendar.overtime', 'Overtime'), value: '0H' },
+      { label: this.tOr('selfService.calendar.duration', 'Duration'), value: worked > 0 ? `${worked}h` : '0h' },
+      { label: this.tOr('selfService.calendar.overtime', 'Overtime'), value: `${overtime}h` },
+      { label: this.tOr('selfService.calendar.undertime', 'Undertime'), value: `${undertime}h` },
       { label: this.tOr('selfService.calendar.location', 'Location'), value: record?.location_address || 'HQ' }
     ];
   });
@@ -649,6 +666,11 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
         this.todayStatus.set(null);
         this.scheduleInsightCharts();
       }
+    });
+
+    this.attendanceService.getAttendanceStats('month').subscribe({
+      next: (stats) => this.monthlyAttendanceStats.set(stats),
+      error: () => this.monthlyAttendanceStats.set(null),
     });
 
     this.attendanceService.getAttendanceHistory().subscribe({

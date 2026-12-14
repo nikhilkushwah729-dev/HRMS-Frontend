@@ -15,6 +15,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { PermissionService } from '../../core/services/permission.service';
 import {
   AttendanceService,
+  AttendanceStats,
   TodayAttendance,
 } from '../../core/services/attendance.service';
 import {
@@ -495,12 +496,20 @@ interface ModuleCard {
               <strong>{{ attendanceTime(todayAttendance()?.check_in) }}</strong>
             </div>
             <div class="focus-row">
+              <span>Check out</span>
+              <strong>{{ attendanceTime(todayAttendance()?.check_out) }}</strong>
+            </div>
+            <div class="focus-row">
               <span>Break time</span>
               <strong>{{ breakTime() }}</strong>
             </div>
             <div class="focus-row">
-              <span>Overtime</span>
-              <strong>{{ overtime() }}</strong>
+              <span>Overtime (Today / Month)</span>
+              <strong>{{ overtime() }} / {{ monthOvertime() }}</strong>
+            </div>
+            <div class="focus-row">
+              <span>Undertime (Today / Month)</span>
+              <strong>{{ undertime() }} / {{ monthUndertime() }}</strong>
             </div>
           </div>
         </article>
@@ -1559,6 +1568,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   currentUser = signal<User | null>(null);
   employees = signal<User[]>([]);
   todayAttendance = signal<TodayAttendance | null>(null);
+  monthStats = signal<AttendanceStats | null>(null);
   announcements = signal<Announcement[]>([]);
   dismissedAnnouncementIds = signal<Set<number>>(new Set());
   currentAnnouncementIndex = signal(0);
@@ -1742,6 +1752,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.attendanceService.getTodayAttendance().subscribe({
       next: (data) => this.todayAttendance.set(data),
       error: () => this.todayAttendance.set(null),
+    });
+
+    this.attendanceService.getAttendanceStats('month').subscribe({
+      next: (stats) => this.monthStats.set(stats),
+      error: () => this.monthStats.set(null),
     });
   }
 
@@ -2010,6 +2025,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   overtime(): string {
     return `${(this.todayAttendance()?.overtime_hours ?? 0).toFixed(1)}h`;
+  }
+
+  undertime(): string {
+    return `${(this.todayAttendance()?.undertime_hours ?? 0).toFixed(1)}h`;
+  }
+
+  monthOvertime(): string {
+    return `${(this.monthStats()?.overtime_hours ?? 0).toFixed(1)}h`;
+  }
+
+  monthUndertime(): string {
+    return `${(this.monthStats()?.undertime_hours ?? 0).toFixed(1)}h`;
   }
 
   daysUntilLabel(dateString: string): string {

@@ -15,6 +15,9 @@ export interface AttendanceRecord {
     check_out_photo?: string | null;
     work_hours: number | null;
     net_work_hours?: number | null;
+    expected_hours?: number;
+    overtime_hours?: number;
+    undertime_hours?: number;
     total_break_min?: number;
     status: 'present' | 'absent' | 'half_day' | 'late' | 'on_leave' | 'holiday' | 'weekend';
     selfie_url: string | null;
@@ -53,7 +56,10 @@ export interface TodayAttendance {
     current_status: 'working' | 'on_break' | 'offline';
     break_time_minutes: number;
     total_work_hours: number;
+    net_work_hours?: number;
+    expected_hours?: number;
     overtime_hours: number;
+    undertime_hours?: number;
     shift?: {
         id: number;
         name: string;
@@ -79,6 +85,7 @@ export interface AttendanceStats {
     average_arrival_time: string;
     punctuality_percentage: number;
     overtime_hours: number;
+    undertime_hours?: number;
 }
 
 export interface BreakRecord {
@@ -376,6 +383,27 @@ export class AttendanceService {
         return Number.isFinite(parsed) ? parsed : null;
     }
 
+    private resolveExpectedShiftHours(shift: any, explicitExpected?: unknown): number {
+        const direct = this.parseOptionalNumber(explicitExpected);
+        if (direct && direct > 0) return direct;
+
+        const start = shift?.startTime ?? shift?.start_time;
+        const end = shift?.endTime ?? shift?.end_time;
+        if (start && end) {
+            const [sh, sm] = String(start).split(':').map(Number);
+            const [eh, em] = String(end).split(':').map(Number);
+            if ([sh, sm, eh, em].every((n) => Number.isFinite(n))) {
+                const startMins = sh * 60 + sm;
+                const endMins = eh * 60 + em;
+                const totalMins = endMins >= startMins ? endMins - startMins : (24 * 60 - startMins) + endMins;
+                if (totalMins > 0) {
+                    return parseFloat((totalMins / 60).toFixed(2));
+                }
+            }
+        }
+        return 9;
+    }
+
     private normalizeAttendanceRecord(raw: any): AttendanceRecord {
         let parsedDeviceInfo: any = null;
         const rawDeviceInfo = raw?.deviceInfo ?? raw?.device_info ?? null;
@@ -426,6 +454,29 @@ export class AttendanceService {
         ).trim();
 
         const rawDate = raw?.date ?? raw?.attendanceDate ?? raw?.attendance_date;
+        const normalizedCheckIn = raw?.checkInTime ?? raw?.check_in ?? raw?.checkIn ?? null;
+        const normalizedCheckOut = raw?.checkOutTime ?? raw?.check_out ?? raw?.checkOut ?? null;
+        let normalizedWorkHours = this.parseOptionalNumber(raw?.workHours ?? raw?.work_hours);
+        if (normalizedWorkHours === null && normalizedCheckIn && normalizedCheckOut) {
+            const startMs = new Date(normalizedCheckIn).getTime();
+            const endMs = new Date(normalizedCheckOut).getTime();
+            if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+                normalizedWorkHours = parseFloat(((endMs - startMs) / (1000 * 60 * 60)).toFixed(2));
+            }
+        }
+        const expectedHours = this.resolveExpectedShiftHours(raw?.shift, raw?.expectedHours ?? raw?.expected_hours);
+        const explicitOvertime = this.parseOptionalNumber(raw?.overtimeHours ?? raw?.overtime_hours);
+        const explicitUndertime = this.parseOptionalNumber(raw?.undertimeHours ?? raw?.undertime_hours);
+        const overtimeHours = explicitOvertime ?? (
+            normalizedWorkHours !== null && normalizedWorkHours > expectedHours
+                ? parseFloat((normalizedWorkHours - expectedHours).toFixed(2))
+                : 0
+        );
+        const undertimeHours = explicitUndertime ?? (
+            normalizedCheckOut && normalizedWorkHours !== null && normalizedWorkHours < expectedHours
+                ? parseFloat((expectedHours - normalizedWorkHours).toFixed(2))
+                : 0
+        );
 
         return {
             id: Number(raw?.id ?? Date.now()),
@@ -439,8 +490,8 @@ export class AttendanceService {
                 ''
             ).trim() || undefined,
             date: this.extractIsoDateOnly(rawDate),
-            check_in: raw?.checkInTime ?? raw?.check_in ?? raw?.checkIn ?? null,
-            check_out: raw?.checkOutTime ?? raw?.check_out ?? raw?.checkOut ?? null,
+            check_in: normalizedCheckIn,
+            check_out: normalizedCheckOut,
             check_in_photo: this.normalizeAssetUrl(
                 raw?.checkInPhoto ??
                 raw?.check_in_photo ??
@@ -463,8 +514,11 @@ export class AttendanceService {
                 raw?.out_photo ??
                 null
             ),
-            work_hours: this.parseOptionalNumber(raw?.workHours ?? raw?.work_hours),
+            work_hours: normalizedWorkHours,
             net_work_hours: this.parseOptionalNumber(raw?.netWorkHours ?? raw?.net_work_hours),
+            expected_hours: expectedHours,
+            overtime_hours: overtimeHours,
+            undertime_hours: undertimeHours,
             total_break_min: Number(raw?.totalBreakMin ?? raw?.total_break_min ?? 0),
             status: raw?.status ?? 'present',
             selfie_url: this.normalizeAssetUrl(

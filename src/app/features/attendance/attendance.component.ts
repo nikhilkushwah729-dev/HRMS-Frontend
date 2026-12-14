@@ -812,6 +812,9 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
               <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700">
                 Overtime {{ formatHours(stats()?.overtime_hours || 0) }}
               </span>
+              <span class="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-[11px] font-bold text-orange-700">
+                Undertime {{ formatHours(stats()?.undertime_hours || 0) }}
+              </span>
             </div>
           </div>
         </div>
@@ -1237,11 +1240,16 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                   <polyline points="12 6 12 12 16 14" />
                 </svg>
               </div>
-              <span class="text-sm font-bold text-slate-500">Overtime</span>
+              <span class="text-sm font-bold text-slate-500">Overtime / Undertime</span>
             </div>
-            <p class="text-3xl font-black text-slate-900">
-              {{ formatHours(stats()?.overtime_hours || 0) }}
-            </p>
+            <div class="flex items-baseline gap-3">
+              <p class="text-3xl font-black text-slate-900">
+                {{ formatHours(stats()?.overtime_hours || 0) }}
+              </p>
+              <span class="text-xs font-bold text-orange-600">
+                UT: {{ formatHours(stats()?.undertime_hours || 0) }}
+              </span>
+            </div>
           </div>
 
           <div
