@@ -131,7 +131,7 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
           >
             <button
               *ngIf="isSelfServiceWorkspace()"
-              (click)="handleMarkAttendanceClick()"
+              (click)="setView('punch')"
               [ngClass]="
                 currentView() === 'punch'
                   ? 'bg-teal-700 text-white shadow-sm'
@@ -139,7 +139,7 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
               "
               class="app-chip-button shrink-0"
             >
-              Mark Attendance
+              Overview
             </button>
             <button
               *ngIf="isSelfServiceWorkspace()"
@@ -272,14 +272,14 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                   </span>
 
                   <!-- Face ID Chip -->
-                  <span *ngIf="isFaceRegistered()" class="inline-flex items-center gap-1.5 rounded-xl border border-teal-400/30 bg-teal-500/20 px-3 py-1.5 text-xs font-bold text-teal-300">
+                  <span *ngIf="canAccessFaceRegistrationRoute() && isFaceRegistered()" class="inline-flex items-center gap-1.5 rounded-xl border border-teal-400/30 bg-teal-500/20 px-3 py-1.5 text-xs font-bold text-teal-300">
                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                       <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
                     Face ID Verified
                   </span>
                   <button
-                    *ngIf="!isFaceRegistered()"
+                    *ngIf="canAccessFaceRegistrationRoute() && isFaceRegistered() === false"
                     type="button"
                     (click)="goToFaceRegistration()"
                     class="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/25 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/40 hover:text-white"
@@ -312,11 +312,26 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
               <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Punch workspace</p>
               <h3 class="mt-2 break-words text-xl font-black text-slate-950 sm:text-[1.4rem]">Mark attendance</h3>
               <p class="mt-2 max-w-2xl break-words text-sm leading-6 text-slate-500">
-                Choose a capture mode, review your current status, then mark attendance from one clean modal flow.
+                Choose your preferred check-in mode, select a shift if applicable, and mark attendance or breaks in one step.
               </p>
             </div>
-            <span class="break-words rounded-full px-2.5 py-1.5 text-[11px] font-bold self-start shadow-sm sm:px-3 sm:text-xs" [ngClass]="todayAttendance()?.is_clocked_in ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'">
-              {{ todayAttendance()?.is_clocked_in ? 'Ready For Time Out' : 'Ready For Time In' }}
+            <span
+              class="break-words rounded-full px-2.5 py-1.5 text-[11px] font-bold self-start shadow-sm sm:px-3 sm:text-xs"
+              [ngClass]="
+                todayAttendance()?.is_clocked_out
+                  ? 'bg-sky-100 text-sky-700'
+                  : todayAttendance()?.is_clocked_in
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-slate-100 text-slate-700'
+              "
+            >
+              {{
+                todayAttendance()?.is_clocked_out
+                  ? 'Shift Completed'
+                  : todayAttendance()?.is_clocked_in
+                    ? 'Ready For Time Out'
+                    : 'Ready For Time In'
+              }}
             </span>
           </div>
 
@@ -369,7 +384,26 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
 
           <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)]">
             <div class="overflow-hidden rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#f8fafc_0%,#ffffff_100%)] p-4 shadow-sm">
-              <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Quick actions</p>
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Quick actions</p>
+                <span class="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+                  {{ selectedModeLabel() }}
+                </span>
+              </div>
+
+              <div *ngIf="!todayAttendance()?.is_clocked_in && shifts().length > 0" class="mt-3">
+                <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                  Shift
+                </label>
+                <app-ui-select-advanced
+                  [options]="shiftOptions()"
+                  [ngModel]="selectedShiftId()"
+                  (ngModelChange)="onShiftChangeValue($event)"
+                  placeholder="Use assigned shift"
+                  [searchable]="false"
+                ></app-ui-select-advanced>
+              </div>
+
               <div class="mt-4 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -391,6 +425,7 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                   {{ isOnBreak() ? 'End Break' : 'Start Break' }}
                 </button>
                 <button
+                  *ngIf="canAccessFaceRegistrationRoute()"
                   type="button"
                   (click)="goToFaceRegistration()"
                   class="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm font-black text-teal-800 transition hover:bg-teal-100"
@@ -400,13 +435,14 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                 <button
                   type="button"
                   (click)="openManualRequest()"
-                  class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50 sm:col-span-2"
+                  [ngClass]="canAccessFaceRegistrationRoute() ? 'sm:col-span-2' : ''"
+                  class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50"
                 >
                   Manual Correction Request
                 </button>
               </div>
               <div class="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500">
-                Mark attendance using face scan or registered biometric mode. Face ID Setup lets you enroll or update anytime.
+                {{ modeCardDescription(checkInMode()) }}
               </div>
             </div>
 
@@ -436,18 +472,56 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
 
         <div class="space-y-5">
           <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Current status</p>
-            <h3 class="mt-2 break-words text-lg font-black text-slate-950 sm:text-xl">{{ nextAttendanceActionLabel() }}</h3>
-            <p class="mt-2 break-words text-sm leading-6 text-slate-500">
-              {{ nextAttendanceActionDescription() }}
-            </p>
-            <div class="mt-4 h-2 overflow-hidden rounded-full bg-slate-200">
-              <div class="h-full rounded-full bg-gradient-to-r from-teal-500 to-cyan-500 transition-all" [style.width.%]="attendanceProgress()"></div>
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Shift & breaks</p>
+                <h3 class="mt-2 break-words text-base font-bold text-slate-950 sm:text-lg">{{ assignedShiftLabel() }}</h3>
+              </div>
+              <span
+                class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold"
+                [ngClass]="
+                  isOnBreak()
+                    ? 'bg-amber-50 text-amber-700'
+                    : todayAttendance()?.is_clocked_out
+                      ? 'bg-sky-50 text-sky-700'
+                      : todayAttendance()?.is_clocked_in
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-slate-100 text-slate-600'
+                "
+              >
+                {{ getStatusText() }}
+              </span>
             </div>
+
+            <div class="mt-4 space-y-2.5" *ngIf="breaks().length; else noBreaksToday">
+              <div
+                *ngFor="let item of breaks()"
+                class="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5"
+              >
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-800 capitalize">{{ item.type || 'Break' }}</p>
+                  <p class="mt-0.5 text-[11px] text-slate-500">
+                    {{ formatShortTime(item.start_time) }} - {{ item.end_time ? formatShortTime(item.end_time) : 'Ongoing' }}
+                  </p>
+                </div>
+                <span class="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+                  {{ item.duration_minutes ? item.duration_minutes + 'm' : 'Active' }}
+                </span>
+              </div>
+            </div>
+            <ng-template #noBreaksToday>
+              <div class="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-500">
+                No breaks logged today. Use Start Break above after clocking in.
+              </div>
+            </ng-template>
+
             <div class="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-500">
-              <span class="break-words rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] sm:px-3 sm:text-xs">Mode {{ selectedModeLabel() }}</span>
-              <span class="break-words rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] sm:px-3 sm:text-xs">{{ currentTime() }}</span>
-              <span class="break-words rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] sm:px-3 sm:text-xs">Pending requests {{ pendingManualRequestCount() }}</span>
+              <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px]">
+                {{ isGeofenceEnforced() ? 'Geofence required' : 'Standard location policy' }}
+              </span>
+              <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px]">
+                Pending requests {{ pendingManualRequestCount() }}
+              </span>
             </div>
           </div>
 
@@ -641,9 +715,9 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
               <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
                 Requests
               </p>
-              <h3 class="mt-2 break-words text-base font-bold text-slate-900 sm:text-lg">Short Day, Under-time, WFH, Outdoor Duty</h3>
+              <h3 class="mt-2 break-words text-base font-bold text-slate-900 sm:text-lg">Leave, WFH &amp; Day Requests</h3>
               <p class="mt-2 break-words text-sm text-slate-500">
-                Submit attendance-related day requests from a separate employee request flow.
+                View and submit Leave, WFH, Short Day, or Outdoor Duty requests in Request Center.
               </p>
             </div>
             <span class="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700 sm:px-3 sm:text-xs">
@@ -665,7 +739,7 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                 Quick view of today and the selected period
               </h3>
               <p class="mt-2 max-w-2xl break-words text-sm text-slate-500">
-                A compact operational summary based on your current attendance state, recent history, and approval queue.
+                Summary of today's shift compliance along with your monthly attendance balance.
               </p>
             </div>
             <span
@@ -712,23 +786,32 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
           <div class="mt-5 rounded-[24px] border border-slate-100 bg-slate-50/70 p-4">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div class="min-w-0">
-                <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Today progress</p>
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Period summary ({{ statsPeriod() }})</p>
                 <p class="mt-1 break-words text-sm font-semibold text-slate-700">
-                  {{ todayAttendance()?.is_clocked_in ? 'You are active for today' : 'Ready to start your day' }}
+                  Monthly attendance distribution across workdays
                 </p>
               </div>
-              <span class="self-start text-sm font-bold text-slate-700 sm:self-auto">{{ attendanceProgress() }}%</span>
+              <button
+                type="button"
+                (click)="setView('stats')"
+                class="self-start rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 transition hover:bg-slate-100 sm:self-auto"
+              >
+                View Analytics
+              </button>
             </div>
-            <div class="mt-3 h-2 rounded-full bg-slate-200 overflow-hidden">
-              <div
-                class="h-full rounded-full bg-gradient-to-r from-teal-500 to-cyan-500 transition-all duration-500"
-                [style.width.%]="attendanceProgress()"
-              ></div>
-            </div>
-            <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-500">
-              <span class="break-words rounded-full bg-white px-2.5 py-1 text-[11px] border border-slate-200 sm:px-3 sm:text-xs">Time In {{ todayAttendance()?.check_in ? (todayAttendance()?.check_in | date:'shortTime') : '--:--' }}</span>
-              <span class="break-words rounded-full bg-white px-2.5 py-1 text-[11px] border border-slate-200 sm:px-3 sm:text-xs">Time Out {{ todayAttendance()?.check_out ? (todayAttendance()?.check_out | date:'shortTime') : '--:--' }}</span>
-              <span class="break-words rounded-full bg-white px-2.5 py-1 text-[11px] border border-slate-200 sm:px-3 sm:text-xs">Break {{ todayAttendance()?.break_time_minutes || 0 }}m</span>
+            <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
+              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
+                Present {{ stats()?.total_present || 0 }}d
+              </span>
+              <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-700">
+                Late {{ stats()?.total_late || 0 }}d
+              </span>
+              <span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-700">
+                Absent {{ stats()?.total_absent || 0 }}d
+              </span>
+              <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700">
+                Overtime {{ formatHours(stats()?.overtime_hours || 0) }}
+              </span>
             </div>
           </div>
         </div>
@@ -878,7 +961,8 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                 [ngClass]="{
                   'bg-teal-600 text-white border-teal-600 shadow-sm': day.isToday,
                   'bg-slate-100 border-slate-300 shadow-sm': day.isSelected && !day.isToday,
-                  'border-slate-100 bg-white hover:border-slate-200 hover:bg-slate-50': !day.isSelected && !day.isToday && day.isCurrentMonth,
+                  'border-slate-100 bg-slate-100/60 hover:border-slate-200': !day.isSelected && !day.isToday && day.isCurrentMonth && day.isWeekend && !day.attendance,
+                  'border-slate-100 bg-white hover:border-slate-200 hover:bg-slate-50': !day.isSelected && !day.isToday && day.isCurrentMonth && (!day.isWeekend || day.attendance),
                   'border-transparent bg-transparent': !day.isCurrentMonth
                 }"
               >
@@ -886,14 +970,18 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                   class="text-sm font-bold"
                   [ngClass]="{
                     'text-white': day.isToday,
-                    'text-slate-900': !day.isToday,
+                    'text-slate-400': !day.isToday && day.isWeekend && !day.attendance,
+                    'text-slate-900': !day.isToday && (!day.isWeekend || day.attendance),
                   }"
                   >{{ day.dayNumber }}</span
                 >
                 <div
-                  *ngIf="day.attendance"
-                  class="w-1.5 h-1.5 rounded-full mt-1"
-                  [ngClass]="getCalendarStatusColor(day.attendance.status)"
+                  *ngIf="day.attendance || (day.isCurrentMonth && day.isWeekend)"
+                  class="mt-1 h-1.5 w-1.5 rounded-full"
+                  [ngClass]="[
+                    day.attendance ? getCalendarStatusColor(day.attendance.status) : 'bg-slate-400',
+                    day.isToday ? 'ring-1 ring-white/80' : ''
+                  ]"
                 ></div>
               </div>
             </div>
@@ -1903,6 +1991,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   // Core data signals
   history = signal<AttendanceRecord[]>([]);
+  monthlyHistory = signal<AttendanceRecord[]>([]);
+  monthlyHistoryLoaded = signal<boolean>(false);
   todayAttendance = signal<TodayAttendance | null>(null);
   stats = signal<AttendanceStats | null>(null);
 
@@ -2241,6 +2331,13 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         this.shifts.set(data.shifts || []);
         this.breaks.set(data.breaks || []);
 
+        const userShiftId = Number((this.currentUser || this.authService.getStoredUser())?.shiftId ?? 0) || null;
+        if (data.today?.shift?.id) {
+          this.selectedShiftId.set(data.today.shift.id);
+        } else if (!this.selectedShiftId() && userShiftId && (data.shifts || []).some((s: any) => s.id === userShiftId)) {
+          this.selectedShiftId.set(userShiftId);
+        }
+
         if (data.today?.check_in) {
           const checkInDate = new Date(data.today.check_in);
           this.clockInTime.set(
@@ -2249,6 +2346,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
               minute: '2-digit',
             }),
           );
+        } else {
+          this.clockInTime.set('--:--');
         }
 
         this.isOnBreak.set(data.today?.current_status === 'on_break');
@@ -2807,25 +2906,10 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   }
 
   async handleMarkAttendanceClick(): Promise<void> {
-    let registered = this.isFaceRegistered();
-    if (registered !== true) {
-      registered = await this.checkFaceRegistrationStatus();
+    if (this.isSelfServiceWorkspace() && this.currentView() !== 'punch') {
+      this.setView('punch');
     }
-
-    if (!registered) {
-      if (!this.canAccessFaceRegistrationRoute()) {
-        this.toastService.info('Face registration is not enabled. Proceeding with standard attendance.');
-        void this.openCameraModal(this.todayAttendance()?.is_clocked_in ? 'out' : 'in');
-        return;
-      }
-      this.toastService.info('Please register your face first to mark attendance.');
-      void this.router.navigate(['/face-registration'], {
-        queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
-      });
-      return;
-    }
-
-    void this.openPrimaryAttendanceModal();
+    await this.openPrimaryAttendanceModal();
   }
 
   todayFormattedDate(): string {
@@ -2838,6 +2922,18 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   }
 
   assignedShiftLabel(): string {
+    const activeShift =
+      this.todayAttendance()?.shift ||
+      this.shifts().find((s: any) => s.id === this.selectedShiftId()) ||
+      this.shifts()[0];
+
+    if (activeShift?.name) {
+      const timing = [activeShift.start_time, activeShift.end_time]
+        .filter(Boolean)
+        .join(' - ');
+      return timing ? `${activeShift.name} • ${timing}` : activeShift.name;
+    }
+
     const user = this.currentUser || this.authService.getStoredUser();
     const shiftName = user?.shiftName || 'General Shift';
     const shiftTiming = user?.shiftTiming || '09:00 AM - 06:00 PM';
@@ -2855,24 +2951,32 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.checkInMode.set('face');
-
-    let registered = this.isFaceRegistered();
-    if (registered !== true) {
-      registered = await this.checkFaceRegistrationStatus();
+    let mode = this.checkInMode();
+    if (mode === 'biometric' && !this.canUseBiometricMode()) {
+      this.toastService.info(`${this.biometricSupportMessage()} Switching to Selfie mode.`);
+      mode = 'camera';
+      this.checkInMode.set('camera');
     }
 
-    if (!registered) {
-      if (!this.canAccessFaceRegistrationRoute()) {
-        this.toastService.info('Face registration is not enabled. Proceeding with standard attendance.');
-        void this.openCameraModal(this.todayAttendance()?.is_clocked_in ? 'out' : 'in');
+    if (mode === 'face') {
+      let registered = this.isFaceRegistered();
+      if (registered !== true) {
+        registered = await this.checkFaceRegistrationStatus();
+      }
+
+      if (!registered) {
+        if (!this.canAccessFaceRegistrationRoute()) {
+          this.toastService.info('Face registration is not enabled. Proceeding with standard selfie attendance.');
+          this.checkInMode.set('camera');
+          void this.openCameraModal(this.todayAttendance()?.is_clocked_in ? 'out' : 'in');
+          return;
+        }
+        this.toastService.info('Please register your face first to mark attendance with Face ID.');
+        void this.router.navigate(['/face-registration'], {
+          queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
+        });
         return;
       }
-      this.toastService.info('Please register your face first to mark attendance.');
-      void this.router.navigate(['/face-registration'], {
-        queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
-      });
-      return;
     }
 
     this.pendingPunchAction.set(this.primaryAttendanceAction());
@@ -2921,11 +3025,16 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       }
 
       if (!registered) {
-        this.toastService.info('Please register your face first to mark attendance.');
-        void this.router.navigate(['/face-registration'], {
-          queryParams: { returnUrl: '/attendance' },
-        });
-        return;
+        if (!this.canAccessFaceRegistrationRoute()) {
+          this.toastService.info('Face registration is not enabled. Proceeding with standard selfie attendance.');
+          this.checkInMode.set('camera');
+        } else {
+          this.toastService.info('Please register your face first to mark attendance.');
+          void this.router.navigate(['/face-registration'], {
+            queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
+          });
+          return;
+        }
       }
     }
 
@@ -3521,9 +3630,13 @@ export class AttendanceComponent implements OnInit, OnDestroy {
           );
           if (attempts >= 3) {
             this.stopFaceAutoScan();
-            void this.router.navigate(['/face-registration'], {
-              queryParams: { returnUrl: '/attendance' },
-            });
+            if (this.canAccessFaceRegistrationRoute()) {
+              void this.router.navigate(['/face-registration'], {
+                queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
+              });
+            } else {
+              this.checkInMode.set('camera');
+            }
           } else {
             this.faceAutoTriggered = false;
             this.faceTurnAway = false;
@@ -3816,7 +3929,11 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       return 'Attendance Already Marked';
     }
 
-    if (this.isFaceRegistered() === false) {
+    if (
+      this.checkInMode() === 'face' &&
+      this.isFaceRegistered() === false &&
+      this.canAccessFaceRegistrationRoute()
+    ) {
       return 'Register Face to Mark Attendance';
     }
 
@@ -4500,15 +4617,15 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
     try {
       if (this.isOnBreak()) {
-        await this.attendanceService.endBreak().toPromise();
+        await firstValueFrom(this.attendanceService.endBreak());
         this.toastService.success('Break ended');
       } else {
-        await this.attendanceService.startBreak().toPromise();
+        await firstValueFrom(this.attendanceService.startBreak());
         this.toastService.success('Break started');
       }
       this.refreshData();
-    } catch (err) {
-      this.toastService.error('Failed to process break');
+    } catch (err: any) {
+      this.toastService.error(err?.error?.message || 'Failed to process break');
     } finally {
       this.processing.set(false);
     }
@@ -4601,8 +4718,10 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     const link = document.createElement('a');
     link.href = url;
     link.download = `attendance-${this.historyStatusFilter()}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
     link.click();
-    window.URL.revokeObjectURL(url);
+    link.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     this.toastService.success('Attendance export downloaded');
   }
 
@@ -4615,6 +4734,9 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const today = new Date();
+    const sourceRecords = this.monthlyHistoryLoaded()
+      ? this.monthlyHistory()
+      : this.history();
 
     const days: any[] = [];
 
@@ -4630,12 +4752,14 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     for (let i = 1; i <= daysInMonth; i++) {
       const date = new Date(year, month, i);
       const dateStr = this.toLocalIsoDate(date);
-      const attendance = this.history().find((h) => h.date === dateStr);
+      const attendance = sourceRecords.find((h) => h.date === dateStr);
+      const isWeekend = date.getDay() === 0 || date.getDay() === 6;
 
       days.push({
         dayNumber: i,
         isCurrentMonth: true,
         date: dateStr,
+        isWeekend,
         isToday: date.toDateString() === today.toDateString(),
         isSelected: this.selectedDate() === dateStr,
         attendance: attendance,
@@ -4689,7 +4813,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       .getMonthlyAttendance(this.currentYear(), this.currentMonth() + 1)
       .subscribe({
         next: (data) => {
-          this.history.set(data);
+          this.monthlyHistory.set(data || []);
+          this.monthlyHistoryLoaded.set(true);
           if (!this.selectedDate()) {
             const today = new Date();
             if (
@@ -4699,6 +4824,11 @@ export class AttendanceComponent implements OnInit, OnDestroy {
               this.selectedDate.set(this.toLocalIsoDate(today));
             }
           }
+          this.generateCalendar();
+        },
+        error: () => {
+          this.monthlyHistory.set([]);
+          this.monthlyHistoryLoaded.set(false);
           this.generateCalendar();
         },
       });
@@ -4800,7 +4930,20 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   selectedAttendanceRecord(): AttendanceRecord | null {
     const selected = this.selectedDate();
     if (!selected) return null;
-    return this.history().find((record) => record.date === selected) ?? null;
+    return (
+      this.monthlyHistory().find((record) => record.date === selected) ??
+      this.history().find((record) => record.date === selected) ??
+      null
+    );
+  }
+
+  private isSelectedDateWeekend(): boolean {
+    const selected = this.selectedDate();
+    if (!selected) return false;
+    const parts = selected.split('-').map((n) => Number(n));
+    if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return false;
+    const date = new Date(parts[0], parts[1] - 1, parts[2]);
+    return date.getDay() === 0 || date.getDay() === 6;
   }
 
   selectedAttendanceDateLabel(): string {
@@ -4811,14 +4954,17 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   selectedAttendanceStatusLabel(): string {
     const record = this.selectedAttendanceRecord();
-    if (!record) return 'No record';
-    return this.getRecordStatusLabel(record.status);
+    if (record) return this.getRecordStatusLabel(record.status);
+    return this.isSelectedDateWeekend() ? 'Weekly Off' : 'No record';
   }
 
   selectedAttendanceStatusClass(): string {
     const record = this.selectedAttendanceRecord();
-    return record
-      ? this.getStatusClass(record.status)
+    if (record) {
+      return this.getStatusClass(record.status);
+    }
+    return this.isSelectedDateWeekend()
+      ? 'bg-slate-100 text-slate-600 border-slate-200'
       : 'bg-slate-100 text-slate-700 border-slate-200';
   }
 
