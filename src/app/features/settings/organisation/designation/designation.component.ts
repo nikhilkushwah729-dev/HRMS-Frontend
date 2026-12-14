@@ -274,7 +274,8 @@ export class DesignationComponent implements OnInit {
       name: (value.name || '').trim(),
       departmentId: value.departmentId,
     };
-    const request$ = this.editingId()
+    const isEdit = Boolean(this.editingId());
+    const request$ = isEdit
       ? this.orgService.updateDesignation(this.editingId()!, payload)
       : this.orgService.createDesignation(payload);
 
@@ -282,15 +283,18 @@ export class DesignationComponent implements OnInit {
       .subscribe({
         next: (designation) => {
           this.designations.update((list) =>
-            this.editingId()
+            isEdit
               ? list.map((item) => item.id === designation.id ? designation : item)
               : [designation, ...list]
           );
           this.resetForm();
-          this.toastService.success(this.editingId() ? 'Designation updated successfully' : 'Designation saved successfully');
+          this.saving.set(false);
+          this.toastService.success(isEdit ? 'Designation updated successfully' : 'Designation saved successfully');
         },
-        error: () => this.toastService.error('Failed to save designation'),
-        complete: () => this.saving.set(false),
+        error: () => {
+          this.saving.set(false);
+          this.toastService.error('Failed to save designation');
+        },
       });
   }
 

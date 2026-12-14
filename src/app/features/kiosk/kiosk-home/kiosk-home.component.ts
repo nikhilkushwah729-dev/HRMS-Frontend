@@ -369,11 +369,21 @@ export class KioskHomeComponent implements OnInit, OnDestroy {
 
   private clockTimer?: number;
   private resultTimer?: number;
+  private readonly onReconnectSync = () => {
+    const config = this.kioskConfig();
+    if (config?.deviceToken && this.offlineSync.pendingCount() > 0) {
+      void this.offlineSync.flushQueuedAttempts(config, this.kioskAttendanceService);
+    }
+  };
 
   ngOnInit() {
     this.clockTimer = window.setInterval(() => {
       this.now.set(new Date());
     }, 1000);
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.onReconnectSync);
+    }
 
     this.kioskService.getCompanyNameFromUser().subscribe((name) => {
       this.companyName.set(name);
@@ -383,6 +393,9 @@ export class KioskHomeComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.onReconnectSync);
+    }
     if (this.clockTimer) {
       window.clearInterval(this.clockTimer);
     }

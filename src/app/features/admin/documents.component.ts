@@ -476,6 +476,7 @@ export class DocumentsComponent implements OnInit {
       description: '',
     };
     this.selectedFile = null;
+    this.uploadProgress = 0;
     this.showUploadModal = true;
   }
 
@@ -483,13 +484,28 @@ export class DocumentsComponent implements OnInit {
     this.showUploadModal = false;
   }
 
+  private setValidatedFile(file: File | null) {
+    if (!file) return;
+    const allowedExt = /\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i;
+    if (!allowedExt.test(file.name)) {
+      this.toastService.error('Unsupported file format. Use PDF, DOC, DOCX, JPG, or PNG.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      this.toastService.error('File exceeds the 10MB limit.');
+      return;
+    }
+    this.selectedFile = file;
+    if (!this.uploadData.name) {
+      this.uploadData.name = this.selectedFile.name.replace(/\.[^/.]+$/, '');
+    }
+  }
+
   onFileSelect(event: Event) {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files[0]) {
-      this.selectedFile = input.files[0];
-      if (!this.uploadData.name) {
-        this.uploadData.name = this.selectedFile.name.replace(/\.[^/.]+$/, '');
-      }
+      this.setValidatedFile(input.files[0]);
+      if (!this.selectedFile) input.value = '';
     }
   }
 
@@ -500,10 +516,7 @@ export class DocumentsComponent implements OnInit {
   onDrop(event: DragEvent) {
     event.preventDefault();
     if (event.dataTransfer?.files && event.dataTransfer.files[0]) {
-      this.selectedFile = event.dataTransfer.files[0];
-      if (!this.uploadData.name) {
-        this.uploadData.name = this.selectedFile.name.replace(/\.[^/.]+$/, '');
-      }
+      this.setValidatedFile(event.dataTransfer.files[0]);
     }
   }
 
@@ -526,7 +539,7 @@ export class DocumentsComponent implements OnInit {
       .subscribe({
         next: (result) => {
           this.uploadProgress = result.progress;
-          if (result.progress === 100) {
+          if (result.document) {
             this.toastService.success('Document uploaded successfully');
             this.uploading = false;
             this.closeUploadModal();
@@ -559,8 +572,10 @@ export class DocumentsComponent implements OnInit {
         const a = document.createElement('a');
         a.href = url;
         a.download = doc.fileName || doc.name;
+        document.body.appendChild(a);
         a.click();
-        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        setTimeout(() => window.URL.revokeObjectURL(url), 1000);
       },
       error: () => {
         this.toastService.error('Failed to download document');

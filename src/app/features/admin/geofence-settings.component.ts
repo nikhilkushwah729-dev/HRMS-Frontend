@@ -349,7 +349,7 @@ export class GeofenceSettingsComponent implements OnInit {
     this.saving.set(true);
     this.attendanceService.deleteGeoFenceZone(zone.id).subscribe({
       next: () => {
-        this.zones.update(z => z.filter(zone => zone.id !== zone.id));
+        this.zones.update(z => z.filter(item => item.id !== zone.id));
         this.toastService.success('Location deleted');
         this.saving.set(false);
         this.loadSettings();

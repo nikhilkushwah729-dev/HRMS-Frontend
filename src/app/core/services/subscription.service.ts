@@ -317,7 +317,7 @@ export class SubscriptionService {
 
   /** POST /api/billing/upgrade-intent — creates a real Razorpay order server-side */
   createUpgradeIntent(payload: {
-    planId: number;
+    planId?: number;
     billingCycle: 'monthly' | 'yearly';
     gateway: 'razorpay' | 'stripe';
     amount?: number;

@@ -27,7 +27,7 @@ export class AuthService {
             window.addEventListener('storage', (event) => {
                 if (event.key === this.AUTH_KEY && !event.newValue) {
                     this.clearAuthStorage();
-                    window.location.href = '/login';
+                    window.location.href = '/auth/login';
                 }
             });
         }

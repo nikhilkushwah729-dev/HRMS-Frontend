@@ -105,6 +105,7 @@ export interface RequestCreatePayload {
   endDate?: string | null;
   startTime?: string | null;
   endTime?: string | null;
+  amount?: number | null;
   priority?: RequestPriority;
   attachments?: RequestAttachment[];
   status?: Extract<RequestStatus, 'draft' | 'pending'>;
@@ -809,9 +810,10 @@ export class RequestWorkflowService {
           requestType: backendType,
           title: payload.title,
           description: this.buildApiDescription(payload),
-          requestDate: payload.startDate ?? payload.endDate ?? null,
+          requestDate: payload.requestDate ?? payload.startDate ?? payload.endDate ?? null,
           startDate: payload.startDate ?? null,
           endDate: payload.endDate ?? null,
+          amount: payload.amount ?? null,
           attachmentBase64: this.extractAttachmentBase64(payload),
           approverEmployeeId:
             Number(user?.reportingManagerId ?? user?.managerId ?? 0) || null,

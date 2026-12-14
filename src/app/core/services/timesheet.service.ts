@@ -194,69 +194,19 @@ export class TimesheetService {
   createTimesheet(payload: TimesheetPayload): Observable<TimesheetRecord> {
     return this.http
       .post<any>(`${this.apiUrl}/timesheets`, payload)
-      .pipe(
-        map((res) => this.normalizeRecord(res?.data ?? res)),
-        catchError(() => {
-          const fallback: TimesheetRecord = this.normalizeRecord({
-            id: Date.now(),
-            employeeId: 1,
-            employeeName: 'Current User',
-            employeeCode: 'EMP-001',
-            workDate: payload.workDate,
-            projectId: payload.projectId,
-            taskId: payload.taskId,
-            clientName: payload.clientName,
-            entryMode: payload.entryMode || 'daily',
-            startTime: payload.startTime,
-            endTime: payload.endTime,
-            totalHours: payload.totalHours || 8,
-            isBillable: payload.isBillable ?? true,
-            status: payload.status || 'draft',
-            description: payload.description || '',
-            createdAt: new Date().toISOString(),
-          });
-          return of(fallback);
-        }),
-      );
+      .pipe(map((res) => this.normalizeRecord(res?.data ?? res)));
   }
 
   updateTimesheet(id: number, payload: TimesheetPayload): Observable<TimesheetRecord> {
     return this.http
       .put<any>(`${this.apiUrl}/timesheets/${id}`, payload)
-      .pipe(
-        map((res) => this.normalizeRecord(res?.data ?? res)),
-        catchError(() => {
-          const fallback: TimesheetRecord = this.normalizeRecord({
-            id,
-            workDate: payload.workDate,
-            projectId: payload.projectId,
-            taskId: payload.taskId,
-            clientName: payload.clientName,
-            totalHours: payload.totalHours || 8,
-            isBillable: payload.isBillable ?? true,
-            status: payload.status || 'draft',
-            description: payload.description || '',
-            updatedAt: new Date().toISOString(),
-          });
-          return of(fallback);
-        }),
-      );
+      .pipe(map((res) => this.normalizeRecord(res?.data ?? res)));
   }
 
   submitTimesheet(id: number): Observable<TimesheetRecord> {
     return this.http
       .post<any>(`${this.apiUrl}/timesheets/${id}/submit`, {})
-      .pipe(
-        map((res) => this.normalizeRecord(res?.data ?? res)),
-        catchError(() => {
-          const fallback: TimesheetRecord = this.normalizeRecord({
-            id,
-            status: 'pending',
-            submittedAt: new Date().toISOString(),
-          });
-          return of(fallback);
-        }),
-      );
+      .pipe(map((res) => this.normalizeRecord(res?.data ?? res)));
   }
 
   getApprovalQueue(filters?: TimesheetFilters): Observable<TimesheetRecord[]> {
@@ -284,24 +234,7 @@ export class TimesheetService {
   reviewTimesheet(id: number, payload: TimesheetReviewPayload): Observable<TimesheetRecord> {
     return this.http
       .post<any>(`${this.apiUrl}/timesheets/approvals/${id}/action`, payload)
-      .pipe(
-        map((res) => this.normalizeRecord(res?.data ?? res)),
-        catchError(() => {
-          const statusMap: Record<string, TimesheetStatus> = {
-            approve: 'approved',
-            reject: 'rejected',
-            send_back: 'sent_back',
-            lock: 'locked',
-          };
-          const fallback: TimesheetRecord = this.normalizeRecord({
-            id,
-            status: statusMap[payload.action] || 'approved',
-            reviewNote: payload.note,
-            reviewedAt: new Date().toISOString(),
-          });
-          return of(fallback);
-        }),
-      );
+      .pipe(map((res) => this.normalizeRecord(res?.data ?? res)));
   }
 
   bulkReviewTimesheets(payload: TimesheetBulkReviewPayload): Observable<any[]> {
@@ -316,7 +249,7 @@ export class TimesheetService {
         params: this.toParams(filters),
       })
       .pipe(
-        map((res) => res?.data ?? {
+        map((res) => (res?.data ?? (res?.summary ? res : null)) ?? {
           summary: {
             totalEntries: 0,
             totalHours: 0,

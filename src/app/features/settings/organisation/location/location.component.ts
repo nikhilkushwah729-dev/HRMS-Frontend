@@ -216,22 +216,26 @@ export class LocationComponent implements OnInit {
       contactNumber: (value.contactNumber || '').trim(),
       isActive: true
     };
-    const request$ = this.editingId()
+    const isEdit = Boolean(this.editingId());
+    const request$ = isEdit
       ? this.orgService.updateLocation(this.editingId()!, payload)
       : this.orgService.createLocation(payload);
 
     request$.subscribe({
       next: (location) => {
         this.locations.update((list) =>
-          this.editingId()
+          isEdit
             ? list.map((item) => item.id === location.id ? location : item)
             : [location, ...list.filter((item) => item.id !== location.id)]
         );
         this.resetForm();
-        this.toastService.success(this.editingId() ? 'Location updated successfully' : 'Location saved successfully');
+        this.saving.set(false);
+        this.toastService.success(isEdit ? 'Location updated successfully' : 'Location saved successfully');
       },
-      error: () => this.toastService.error('Failed to save location'),
-      complete: () => this.saving.set(false)
+      error: () => {
+        this.saving.set(false);
+        this.toastService.error('Failed to save location');
+      },
     });
   }
 

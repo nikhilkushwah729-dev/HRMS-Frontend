@@ -92,10 +92,10 @@ export class DocumentService {
         });
 
         return new Observable(observer => {
-            this.http.request(req).subscribe({
+            const sub = this.http.request(req).subscribe({
                 next: (event) => {
                     if (event.type === HttpEventType.UploadProgress && event.total) {
-                        const progress = Math.round(100 * event.loaded / event.total);
+                        const progress = Math.min(99, Math.round(100 * event.loaded / event.total));
                         observer.next({ progress });
                     } else if (event.type === HttpEventType.Response) {
                         const body = event.body as any;
@@ -123,6 +123,7 @@ export class DocumentService {
                 },
                 error: (err) => observer.error(err)
             });
+            return () => sub.unsubscribe();
         });
     }
 

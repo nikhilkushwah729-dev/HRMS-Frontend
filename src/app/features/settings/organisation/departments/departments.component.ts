@@ -296,7 +296,8 @@ export class DepartmentsComponent implements OnInit {
       description: (value.description || '').trim() || null,
       isActive: true,
     };
-    const request$ = this.editingId()
+    const isEdit = Boolean(this.editingId());
+    const request$ = isEdit
       ? this.orgService.updateDepartment(this.editingId()!, payload)
       : this.orgService.createDepartment(payload);
 
@@ -304,15 +305,18 @@ export class DepartmentsComponent implements OnInit {
       .subscribe({
         next: (department) => {
           this.departments.update((list) =>
-            this.editingId()
+            isEdit
               ? list.map((item) => item.id === department.id ? department : item)
               : [department, ...list]
           );
           this.resetForm();
-          this.toastService.success(this.editingId() ? 'Department updated successfully' : 'Department saved successfully');
+          this.saving.set(false);
+          this.toastService.success(isEdit ? 'Department updated successfully' : 'Department saved successfully');
         },
-        error: () => this.toastService.error('Failed to save department'),
-        complete: () => this.saving.set(false),
+        error: () => {
+          this.saving.set(false);
+          this.toastService.error('Failed to save department');
+        },
       });
   }
 

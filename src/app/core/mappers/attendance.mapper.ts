@@ -52,11 +52,12 @@ export function mapAttendanceDtoToModel(dto: any): AttendanceRecord | null {
     return null;
   }
 
-  const date = dto.date;
-  if (!date) {
+  const rawDate = dto.date ?? dto.attendanceDate ?? dto.attendance_date;
+  if (!rawDate) {
     reportContractError('AttendanceService', '/api/attendances', dto, 'date');
     return null;
   }
+  const date = String(rawDate).slice(0, 10);
 
   const parseNumberOrNull = (val: any): number | null => {
     if (val === undefined || val === null || val === '') return null;

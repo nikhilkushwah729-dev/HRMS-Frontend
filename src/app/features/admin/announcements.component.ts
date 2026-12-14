@@ -335,12 +335,13 @@ export class AnnouncementsComponent implements OnInit {
             );
             this.toastService.success('Announcement updated successfully');
             this.cancelEdit();
+            this.saving.set(false);
           },
           error: (err) => {
             console.error('Failed to update announcement', err);
             this.toastService.error('Failed to update announcement');
+            this.saving.set(false);
           },
-          complete: () => this.saving.set(false),
         });
     } else {
       this.announcementService.createAnnouncement(payload).subscribe({
@@ -348,12 +349,13 @@ export class AnnouncementsComponent implements OnInit {
           this.announcements.update((list) => [created, ...list]);
           this.resetForm();
           this.toastService.success('Announcement created successfully');
+          this.saving.set(false);
         },
         error: (err) => {
           console.error('Failed to create announcement', err);
           this.toastService.error('Failed to create announcement');
+          this.saving.set(false);
         },
-        complete: () => this.saving.set(false),
       });
     }
   }

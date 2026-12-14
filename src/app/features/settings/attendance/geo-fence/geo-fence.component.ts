@@ -634,6 +634,12 @@ export class GeoFenceComponent implements OnInit {
       next: (employees) => {
         this.employees.set(employees);
         this.employeesLoaded.set(true);
+        const activeZone = this.selectedZone();
+        if (activeZone && this.selectedEmployees().length === 0) {
+          this.selectedEmployees.set(
+            employees.filter((employee) => Number(employee.geofenceId ?? 0) === activeZone.id),
+          );
+        }
       },
       error: () => this.toastService.error('Unable to load employee list right now.'),
     });
@@ -662,8 +668,9 @@ export class GeoFenceComponent implements OnInit {
 
   toggleSettings(key: 'geofence_enabled' | 'require_geofence_for_all', event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
-    this.settings.set({ ...this.settings(), [key]: checked });
-    this.attendanceService.updateGeoFenceSettings({ [key]: checked }).subscribe({
+    const nextSettings = { ...this.settings(), [key]: checked };
+    this.settings.set(nextSettings);
+    this.attendanceService.updateGeoFenceSettings(nextSettings).subscribe({
       next: (settings) => {
         this.settings.set(settings);
         this.toastService.success('Geo-fence settings updated.');
@@ -858,7 +865,7 @@ export class GeoFenceComponent implements OnInit {
   }
 
   openAdvancedWorkspace(): void {
-    this.router.navigate(['/attendance'], { queryParams: { view: 'geofence' } });
+    this.router.navigate(['/attendance/workspace'], { queryParams: { view: 'geofence' } });
   }
 
   trackZoneById = (_: number, zone: GeoFenceZone): number => zone.id;

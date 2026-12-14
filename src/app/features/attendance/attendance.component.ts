@@ -2306,6 +2306,10 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (view === 'punch') {
+      this.loadStatsForPeriod(this.statsPeriod());
+    }
+
     this.attendanceService.getAttendanceHistory().subscribe({
       next: (data) => this.history.set(data),
       error: () => this.history.set([]),
@@ -2377,13 +2381,20 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
     if (mode === 'full' || this.currentView() === 'punch') {
       this.attendanceService.getAttendanceHistory().subscribe({
-        next: (data) => this.history.set(data),
+        next: (data) => {
+          this.history.set(data);
+          this.generateCalendar();
+        },
       });
 
       this.attendanceService.getManualAttendanceRequests().subscribe({
         next: (data) => this.manualRequests.set(data || []),
         error: () => this.manualRequests.set([]),
       });
+    }
+
+    if (mode === 'full' || this.currentView() === 'calendar') {
+      this.loadMonthData();
     }
 
     if (mode === 'full' || this.currentView() === 'stats') {
@@ -2513,7 +2524,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       return 'geofence';
     }
 
-    return 'tracking';
+    return 'punch';
   }
 
   setStatsPeriod(period: 'week' | 'month' | 'year') {
@@ -2522,17 +2533,27 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   }
 
   canAccessTrackingWorkspace(): boolean {
-    return this.hasRawPermission('module518_view') && this.hasRawPermission('module518_UserView');
+    return (
+      this.organizationService.isModuleEnabled('employeetracking') &&
+      ((this.hasRawPermission('module518_view') && this.hasRawPermission('module518_UserView')) ||
+        this.permissionService.canAccessRoute(this.currentUser, '/attendance/workspace'))
+    );
   }
 
   canAccessGeofenceWorkspace(): boolean {
-    return this.hasRawPermission('module318_view') && this.hasRawPermission('module318_UserView');
+    return (
+      this.organizationService.isModuleEnabled('geofence') &&
+      ((this.hasRawPermission('module318_view') && this.hasRawPermission('module318_UserView')) ||
+        this.permissionService.canAccessRoute(this.currentUser, '/attendance/geofence'))
+    );
   }
 
   canAccessShiftPlannerWorkspace(): boolean {
     return (
-      (this.hasRawPermission('module443_view') && this.hasRawPermission('module443_UserView')) ||
-      (this.hasRawPermission('module508_view') && this.hasRawPermission('module508_UserView'))
+      this.organizationService.isModuleEnabled('shiftplanner') &&
+      ((this.hasRawPermission('module443_view') && this.hasRawPermission('module443_UserView')) ||
+        (this.hasRawPermission('module508_view') && this.hasRawPermission('module508_UserView')) ||
+        this.permissionService.canAccessRoute(this.currentUser, '/attendance/workspace'))
     );
   }
 
@@ -2584,7 +2605,11 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   }
 
   canAccessFaceRegistrationRoute(): boolean {
-    return this.hasRawPermission('module507_view') && this.hasRawPermission('module507_UserView');
+    return (
+      this.organizationService.isModuleEnabled('facerecognition') &&
+      ((this.hasRawPermission('module507_view') && this.hasRawPermission('module507_UserView')) ||
+        this.permissionService.canAccessRoute(this.currentUser, '/face-registration'))
+    );
   }
 
   canAccessIntegrationsRoute(): boolean {
@@ -2634,21 +2659,24 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       | 'outdoor-duty'
       | 'request-center',
   ): void {
-    if (kind === 'regularization') {
-      this.router.navigate(['/requests/regularization'], {
+    if (kind === 'request-center') {
+      this.router.navigate(['/self-service/requests'], {
         queryParams: { source: 'self-attendance' },
       });
       return;
     }
 
-    if (kind === 'overtime') {
-      this.router.navigate(['/requests/overtime'], {
-        queryParams: { source: 'self-attendance' },
+    if (kind === 'regularization' || kind === 'overtime') {
+      this.router.navigate(['/self-service/requests/create'], {
+        queryParams: {
+          type: kind === 'regularization' ? 'regularization' : 'attendance_correction',
+          source: 'self-attendance',
+        },
       });
       return;
     }
 
-    this.router.navigate(['/requests/leave'], {
+    this.router.navigate(['/self-service/leave/apply'], {
       queryParams: {
         source: 'self-attendance',
         requestKind: kind,
@@ -2753,7 +2781,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   async checkFaceRegistrationStatus(): Promise<boolean> {
     const user = this.currentUser || this.authService.getStoredUser();
-    if (!user?.id) {
+    const targetEmployeeId = Number(user?.employeeId ?? user?.id ?? 0);
+    if (!targetEmployeeId) {
       this.isFaceRegistered.set(false);
       return false;
     }
@@ -2761,7 +2790,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     this.checkingFaceRegistration.set(true);
     try {
       const hasFace = await firstValueFrom(
-        this.faceRecognitionService.hasRegisteredFace(Number(user.id)),
+        this.faceRecognitionService.hasRegisteredFace(targetEmployeeId),
       );
       this.isFaceRegistered.set(Boolean(hasFace));
       return Boolean(hasFace);
@@ -2784,9 +2813,14 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     }
 
     if (!registered) {
+      if (!this.canAccessFaceRegistrationRoute()) {
+        this.toastService.info('Face registration is not enabled. Proceeding with standard attendance.');
+        void this.openCameraModal(this.todayAttendance()?.is_clocked_in ? 'out' : 'in');
+        return;
+      }
       this.toastService.info('Please register your face first to mark attendance.');
       void this.router.navigate(['/face-registration'], {
-        queryParams: { returnUrl: '/attendance' },
+        queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
       });
       return;
     }
@@ -2812,7 +2846,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   goToFaceRegistration(): void {
     void this.router.navigate(['/face-registration'], {
-      queryParams: { returnUrl: '/attendance' },
+      queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
     });
   }
 
@@ -2829,9 +2863,14 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     }
 
     if (!registered) {
+      if (!this.canAccessFaceRegistrationRoute()) {
+        this.toastService.info('Face registration is not enabled. Proceeding with standard attendance.');
+        void this.openCameraModal(this.todayAttendance()?.is_clocked_in ? 'out' : 'in');
+        return;
+      }
       this.toastService.info('Please register your face first to mark attendance.');
       void this.router.navigate(['/face-registration'], {
-        queryParams: { returnUrl: '/attendance' },
+        queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
       });
       return;
     }
@@ -3376,14 +3415,15 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     const orgId = Number(user?.orgId ?? user?.organizationId ?? 0) || 0;
 
     if (this.checkInMode() === 'face') {
-      if (!orgId) {
+      const targetEmployeeId = Number(user?.employeeId ?? user?.id ?? 0);
+      if (!orgId || !targetEmployeeId) {
         this.toastService.error('Organization context missing. Please sign in again.');
         this.processing.set(false);
         return;
       }
       try {
         const hasFace = await firstValueFrom(
-          this.faceRecognitionService.hasRegisteredFace(user.id!),
+          this.faceRecognitionService.hasRegisteredFace(targetEmployeeId),
         );
 
         if (!hasFace) {
@@ -3391,7 +3431,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
             'Face not registered yet. Please register your face first.',
           );
           void this.router.navigate(['/face-registration'], {
-            queryParams: { returnUrl: '/attendance' },
+            queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
           });
           this.processing.set(false);
           this.stopFaceAutoScan();
@@ -3402,7 +3442,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
           'Unable to verify face registration. Please register your face first.',
         );
         void this.router.navigate(['/face-registration'], {
-          queryParams: { returnUrl: '/attendance' },
+          queryParams: { returnUrl: this.isSelfServiceWorkspace() ? '/self-service/attendance' : '/attendance/workspace' },
         });
         this.processing.set(false);
         this.stopFaceAutoScan();
@@ -3444,17 +3484,28 @@ export class AttendanceComponent implements OnInit, OnDestroy {
           payload.selfieUrl = frame;
         }
 
-        const verification = video
+        const actionType = action === 'in' ? 'check_in' : 'check_out';
+        const targetEmployeeId = Number(user?.employeeId ?? user?.id ?? 0);
+        const verification = video && video.videoWidth > 0 && this.isCameraReady()
           ? await firstValueFrom(
               this.faceRecognitionService.verifyAndMarkAttendanceFromVideo(
-                user.id!,
+                targetEmployeeId,
                 orgId,
                 video,
-                action === 'in' ? 'check_in' : 'check_out',
+                actionType,
                 frame || undefined,
               ),
             )
-          : null;
+          : frame
+            ? await firstValueFrom(
+                this.faceRecognitionService.verifyAndMarkAttendance(
+                  targetEmployeeId,
+                  orgId,
+                  frame,
+                  actionType,
+                ),
+              )
+            : null;
 
         if (verification && !verification?.matched) {
           const attempts = this.faceScanAttempts() + 1;
@@ -4499,13 +4550,22 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     }
 
     this.submitting.set(true);
+    const payload = {
+      date: this.manualRequest.date,
+      check_in: this.manualRequest.check_in,
+      ...(this.manualRequest.check_out ? { check_out: this.manualRequest.check_out } : {}),
+      reason: this.manualRequest.reason,
+    };
     this.attendanceService
-      .requestManualAttendance(this.manualRequest)
+      .requestManualAttendance(payload)
       .subscribe({
         next: () => {
           this.toastService.success('Request submitted for approval');
           this.submitting.set(false);
           this.closeManualModal();
+          this.attendanceService.getManualAttendanceRequests().subscribe({
+            next: (data) => this.manualRequests.set(data || []),
+          });
         },
         error: () => {
           this.toastService.error('Failed to submit request');

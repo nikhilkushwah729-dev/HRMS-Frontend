@@ -669,8 +669,6 @@ export class InvitationsComponent implements OnInit {
             err?.message ||
             'Failed to send invitation';
           this.toastService.error(errorMsg);
-          this.closeModal();
-          this.loadInvitations();
         },
       });
   }

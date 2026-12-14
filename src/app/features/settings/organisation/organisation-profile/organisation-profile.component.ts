@@ -698,19 +698,18 @@ export class OrganisationProfileComponent implements OnInit {
                 this.authService.setStoredUser(meUser);
               }
             });
+            this.saving.set(false);
           },
           error: () => {
+            this.saving.set(false);
             this.toastService.error(this.t('org.prefixSaveFailed'));
           },
-          complete: () => this.saving.set(false)
         });
       },
-      error: () => this.toastService.error(this.t('org.saveFailed')),
-      complete: () => {
-        if (this.saving()) {
-          this.saving.set(false);
-        }
-      }
+      error: () => {
+        this.saving.set(false);
+        this.toastService.error(this.t('org.saveFailed'));
+      },
     });
   }
 }

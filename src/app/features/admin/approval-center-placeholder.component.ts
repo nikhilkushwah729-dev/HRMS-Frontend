@@ -24,7 +24,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
           </div>
 
           <a
-            routerLink="/admin/approvals/leave"
+            routerLink="/approval-center/pending"
             class="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
           >
             Back to Leave Queue

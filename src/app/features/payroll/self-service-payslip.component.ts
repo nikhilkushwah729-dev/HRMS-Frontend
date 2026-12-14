@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PayrollService, Payslip } from '../../core/services/payroll.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 
 @Component({
@@ -38,7 +39,7 @@ import { ToastService } from '../../core/services/toast.service';
             <div class="space-y-5">
               <div class="rounded-md border border-slate-200 bg-slate-50 p-4">
                 <p class="text-xs font-black uppercase tracking-[0.16em] text-slate-400">Company</p>
-                <p class="mt-2 text-lg font-black text-slate-900">HRNexus Technologies</p>
+                <p class="mt-2 text-lg font-black text-slate-900">{{ companyName() }}</p>
                 <p class="mt-1 text-sm text-slate-500">Payroll statement for employee self service</p>
               </div>
               <div class="rounded-md border border-slate-200 bg-slate-50 p-4">
@@ -106,10 +107,14 @@ import { ToastService } from '../../core/services/toast.service';
 export class SelfServicePayslipComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly payrollService = inject(PayrollService);
+  private readonly authService = inject(AuthService);
   private readonly toastService = inject(ToastService);
 
   readonly loading = signal(true);
   readonly payslip = signal<Payslip | null>(null);
+  readonly companyName = signal<string>(
+    this.authService.getStoredUser()?.companyName || 'Organization Workspace',
+  );
 
   constructor() {
     const period = this.route.snapshot.paramMap.get('month') || '';

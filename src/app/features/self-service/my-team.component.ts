@@ -75,7 +75,7 @@ type TeamTab = 'all' | 'reportees' | 'peers';
               <a routerLink="/self-service/attendance" [queryParams]="{ view: 'calendar' }" class="rounded-md border border-slate-200 px-3 py-2 text-center text-xs font-black uppercase tracking-[0.14em] text-slate-600 hover:bg-slate-50">
                 Attendance
               </a>
-              <a routerLink="/leaves?view=request" class="rounded-md border border-slate-200 px-3 py-2 text-center text-xs font-black uppercase tracking-[0.14em] text-slate-600 hover:bg-slate-50">
+              <a routerLink="/self-service/leave/apply" class="rounded-md border border-slate-200 px-3 py-2 text-center text-xs font-black uppercase tracking-[0.14em] text-slate-600 hover:bg-slate-50">
                 Leave
               </a>
             </div>

@@ -404,6 +404,8 @@ type PlatformView = 'organizations' | 'plans' | 'modules' | 'subscriptions' | 'a
           </button>
         </div>
       </div>
+    </div>
+
     <!-- ORGANIZATION USERS INSPECTION MODAL -->
     <div *ngIf="showUsersModal()" class="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" (click)="closeUsersModal()"></div>

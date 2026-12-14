@@ -522,7 +522,7 @@ export class AttendanceIntegrationsComponent implements OnInit, OnDestroy {
     {
       title: 'Employee Tracking',
       description: 'Watch active clock-ins and field movement from the live tracking view.',
-      route: '/attendance',
+      route: '/attendance/workspace?view=tracking',
       badge: 'Tracking',
       tone: 'bg-cyan-50 text-cyan-700',
       metric: 'Live',

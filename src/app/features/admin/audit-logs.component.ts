@@ -314,7 +314,14 @@ export class AuditLogsComponent implements OnInit, OnDestroy {
   }
 
   exportCSV() {
-    this.auditLogService.exportToCSV();
+    this.auditLogService.exportToCSV({
+      module: this.selectedModule || undefined,
+      action: this.selectedAction || undefined,
+      status: this.selectedStatus || undefined,
+      search: this.searchQuery || undefined,
+      startDate: this.startDate || undefined,
+      endDate: this.endDate || undefined,
+    });
   }
 
   toggleDetails(id: number) {

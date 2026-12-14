@@ -7,6 +7,8 @@ import {
   RegularizationRequest,
 } from '../../core/services/regularization.service';
 import { ToastService } from '../../core/services/toast.service';
+import { PermissionService } from '../../core/services/permission.service';
+import { AuthService } from '../../core/services/auth.service';
 import {
   AiEmployeeAssistantService,
   AiAnomalyResponse,
@@ -1127,6 +1129,8 @@ export class RegularizationComponent implements OnInit, OnDestroy {
   private toastService = inject(ToastService);
   private route = inject(ActivatedRoute);
   private aiAssistant = inject(AiEmployeeAssistantService);
+  private permissionService = inject(PermissionService);
+  private authService = inject(AuthService);
   private filterDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   allRegularizations: RegularizationRequest[] = [];
@@ -1136,7 +1140,7 @@ export class RegularizationComponent implements OnInit, OnDestroy {
   processingId: number | null = null;
   showModal = false;
   editingId: number | null = null;
-  isAdmin = true;
+  isAdmin = this.permissionService.hasPermission(this.authService.getStoredUser(), 'attendance.approve');
   Math = Math;
 
   currentPage = 1;
@@ -1194,6 +1198,20 @@ export class RegularizationComponent implements OnInit, OnDestroy {
     const filterType = this.route.snapshot.data['filterType'];
     if (filterType) {
       this.filters.type = filterType;
+    }
+    const qp = this.route.snapshot.queryParamMap;
+    const employeeParam = qp.get('employee') || qp.get('search');
+    const dateParam = qp.get('date');
+    const typeParam = qp.get('type');
+    if (employeeParam) {
+      this.filters.search = employeeParam;
+    }
+    if (dateParam) {
+      this.filters.startDate = dateParam;
+      this.filters.endDate = dateParam;
+    }
+    if (typeParam) {
+      this.filters.type = typeParam;
     }
     this.loadRegularizations();
   }

@@ -407,11 +407,6 @@ export class OrganizationService {
                 this.saveLocalDraft(org);
                 this.organizationCacheAt = Date.now();
                 this.organizationCache$ = of(org).pipe(shareReplay(1));
-            }),
-            catchError(() => {
-                const merged = this.normalizeOrganization({ ...this.readLocalDraft(), ...payload });
-                this.saveLocalDraft(merged);
-                return of(merged);
             })
         );
     }
@@ -448,7 +443,13 @@ export class OrganizationService {
     }
 
     updateDepartment(departmentId: number, payload: { name: string; parentId?: number | null; description?: string | null; isActive?: boolean }): Observable<Department> {
-        return this.http.put<any>(`${this.apiUrl}/departments/${departmentId}`, payload).pipe(
+        const body = {
+            name: payload.name,
+            parentId: payload.parentId ?? null,
+            description: payload.description ?? null,
+            isActive: payload.isActive ?? true,
+        };
+        return this.http.put<any>(`${this.apiUrl}/departments/${departmentId}`, body).pipe(
             tap(() => this.clearDepartmentsCache()),
             map(res => this.normalizeDepartment(res?.data ?? res))
         );

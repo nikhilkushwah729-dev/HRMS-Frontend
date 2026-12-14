@@ -124,11 +124,6 @@ import {
                   formControlName="description"
                   rows="2"
                   class="app-field resize-none"
-                >
-                <textarea
-                  formControlName="description"
-                  rows="2"
-                  class="app-field resize-none"
                   placeholder="Any additional details..."
                 ></textarea>
               </div>
@@ -777,20 +772,25 @@ export class ExpensesComponent implements OnInit {
     return this.permissionService.canApproveLeaves(this.currentUser());
   }
 
+  private currentEmployeeId(): number {
+    return Number(this.currentUser()?.employeeId ?? this.currentUser()?.id ?? 0);
+  }
+
   /** Expenses belonging to the current user */
   myExpenses(): any[] {
-    const uid = this.currentUser()?.id;
+    const uid = this.currentEmployeeId();
     return this.expenses().filter(
-      (e) => e.employeeId === uid || e.employee_id === uid,
+      (e) => Number(e.employeeId ?? e.employee_id ?? 0) === uid,
     );
   }
 
   /** Pending expenses NOT belonging to the current user (for approval tab) */
   pendingApprovalExpenses(): any[] {
-    const uid = this.currentUser()?.id;
+    const uid = this.currentEmployeeId();
     return this.expenses().filter(
       (e) =>
-        e.status === 'pending' && e.employeeId !== uid && e.employee_id !== uid,
+        e.status === 'pending' &&
+        Number(e.employeeId ?? e.employee_id ?? 0) !== uid,
     );
   }
 
@@ -807,8 +807,8 @@ export class ExpensesComponent implements OnInit {
 
   /** Human-readable label for who the expense is pending with */
   getPendingWith(expense: any): string {
-    const uid = this.currentUser()?.id;
-    const ownerId = expense.employeeId ?? expense.employee_id;
+    const uid = this.currentEmployeeId();
+    const ownerId = Number(expense.employeeId ?? expense.employee_id ?? 0);
     if (ownerId === uid) {
       // It's your own request — pending with your manager/HR
       const managerName = expense.employee?.manager?.fullName;
@@ -827,64 +827,10 @@ export class ExpensesComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        // MOCK DATA for perfect UI
-        const uid = this.currentUser()?.id || 1;
-        this.expenses.set([
-          {
-            id: 1,
-            employeeId: uid,
-            title: 'Client Lunch - Tech Project',
-            amount: 3500,
-            category: 'meals',
-            expenseDate: '2025-03-24',
-            status: 'pending',
-            description: 'Business discussion with Alpha Tech team.',
-          },
-          {
-            id: 2,
-            employeeId: uid,
-            title: 'Monthly Internet Reimbursement',
-            amount: 1500,
-            category: 'other',
-            expenseDate: '2025-03-20',
-            status: 'approved',
-            description: 'Remote work allowance.',
-          },
-          {
-            id: 3,
-            employeeId: uid,
-            title: 'Office Stationaries',
-            amount: 850,
-            category: 'office_supplies',
-            expenseDate: '2025-03-15',
-            status: 'approved',
-            description: 'Notebooks and pens.',
-          },
-          {
-            id: 4,
-            employeeId: 999,
-            employee: { firstName: 'Rohan Sharma', fullName: 'Rohan Sharma' },
-            title: 'Flight to Mumbai - Site Visit',
-            amount: 12400,
-            category: 'travel',
-            expenseDate: '2025-03-24',
-            status: 'pending',
-            description: 'Site inspection for North Zone project.',
-          },
-          {
-            id: 5,
-            employeeId: 998,
-            employee: { firstName: 'Priya Verma', fullName: 'Priya Verma' },
-            title: 'New Keyboard & Mouse',
-            amount: 2200,
-            category: 'office_supplies',
-            expenseDate: '2025-03-23',
-            status: 'pending',
-            description: 'Hardware replacement for Design team.',
-          },
-        ]);
+        this.expenses.set([]);
         this.updateSummary();
         this.loading.set(false);
+        this.toastService.error('Unable to load expenses right now.');
       },
     });
   }
@@ -944,14 +890,15 @@ export class ExpensesComponent implements OnInit {
       this.statusUpdatingId.set(id);
       this.expenseService.updateExpenseStatus(id, status, reason).subscribe({
         next: () => {
+          this.statusUpdatingId.set(null);
           this.loadExpenses();
           this.toastService.success(this.t('expense.expenseStatusSuccess', { status }));
         },
         error: (err) => {
+          this.statusUpdatingId.set(null);
           const msg = err.error?.message || `Failed to ${status} expense.`;
           this.toastService.error(msg);
         },
-        complete: () => this.statusUpdatingId.set(null),
       });
     }
   }

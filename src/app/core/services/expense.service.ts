@@ -7,6 +7,7 @@ export interface Expense {
     id: number;
     employeeId: number;
     orgId: number;
+    title?: string;
     category: string;
     amount: number;
     expenseDate: string;
@@ -42,6 +43,7 @@ export class ExpenseService {
             id: Number(raw.id),
             employeeId: Number(raw.employeeId ?? raw.employee_id ?? 0),
             orgId: Number(raw.orgId ?? raw.org_id ?? 0),
+            title: raw.title ?? undefined,
             category: raw.category,
             amount: Number(raw.amount),
             expenseDate: raw.expenseDate ?? raw.expense_date,

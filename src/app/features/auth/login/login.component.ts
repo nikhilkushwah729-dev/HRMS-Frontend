@@ -393,6 +393,7 @@ export class LoginComponent implements OnInit {
     this.credentialsStep.set('identify');
     this.otpReference = '';
     this.otpCode = '';
+    this.otpDigits.set(['', '', '', '', '', '']);
     this.error.set('');
     this.info.set('');
   }
@@ -412,6 +413,7 @@ export class LoginComponent implements OnInit {
     this.credentialsStep.set('identify');
     this.otpReference = '';
     this.otpCode = '';
+    this.otpDigits.set(['', '', '', '', '', '']);
     this.error.set('');
     this.info.set('');
   }
@@ -504,6 +506,7 @@ export class LoginComponent implements OnInit {
           this.otpReference = String(ref);
           this.stage.set('otp');
           this.otpCode = '';
+          this.otpDigits.set(['', '', '', '', '', '']);
           this.info.set(
             res?.emailDelivered === false
               ? res?.message ||
@@ -604,6 +607,7 @@ export class LoginComponent implements OnInit {
           this.confirmationResult = confirmationResult;
           this.stage.set('otp');
           this.otpCode = '';
+          this.otpDigits.set(['', '', '', '', '', '']);
           this.info.set(this.t('auth.login.otpSentSuccess', { phone: phoneNumber }));
         })
         .catch((error: any) => {
@@ -710,7 +714,7 @@ export class LoginComponent implements OnInit {
         return;
       }
 
-      const phone = this.phoneForm.fullNumber || this.identifier;
+      const phone = this.buildE164Phone() || this.phoneForm.fullNumber || this.identifier;
 
       this.confirmationResult
         .confirm(otp)

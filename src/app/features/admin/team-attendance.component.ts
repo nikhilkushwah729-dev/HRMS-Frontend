@@ -792,23 +792,31 @@ export class TeamAttendanceComponent implements OnInit {
       this.employeeFullName(employee) ||
       'Unknown';
     const designationName =
+      record?.employee?.designation?.designationName ||
       record?.employee?.designation?.name ||
       record?.employee?.designationName ||
       employee?.designation?.name ||
       this.designations().find((designation) => designation.id === employee?.designationId)?.name ||
       'Unassigned';
     const departmentName =
+      record?.employee?.department?.departmentName ||
       record?.employee?.department?.name ||
-      record?.employee?.department ||
+      (typeof record?.employee?.department === 'string' ? record.employee.department : null) ||
       employee?.department?.name ||
       this.departments().find((department) => department.id === employee?.departmentId)?.name ||
       'General';
     const shiftId = Number(record?.shift_id ?? record?.shiftId ?? 0) || undefined;
     const shiftName =
+      record?.shift?.shiftName ||
       record?.shift?.name ||
       record?.shift_name ||
       this.shifts().find((shift) => shift.id === shiftId)?.name ||
       'General';
+    const rawDate = record?.date ?? record?.attendanceDate ?? record?.attendance_date ?? this.selectedDate;
+    const normalizedDate =
+      typeof rawDate === 'string'
+        ? (rawDate.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || this.selectedDate)
+        : this.selectedDate;
     const status = String(record?.status || 'absent')
       .toLowerCase()
       .replace(/[\s-]+/g, '_');
@@ -817,16 +825,16 @@ export class TeamAttendanceComponent implements OnInit {
       id: Number(record?.id ?? 0) || employeeId || Date.now(),
       employeeId,
       employeeName: fullName,
-      employeeCode: record?.employee_code || employee?.employeeCode || 'N/A',
+      employeeCode: record?.employee_code || record?.employee?.employeeCode || employee?.employeeCode || 'N/A',
       avatar: record?.employee?.avatar || employee?.avatar || null,
       selfieUrl: record?.selfie_url || record?.selfieUrl || null,
       checkInPhoto: record?.check_in_photo || record?.checkInPhoto || null,
       checkOutPhoto: record?.check_out_photo || record?.checkOutPhoto || null,
-      faceMatchPercentage: record?.face_match_percentage || record?.faceMatchPercentage || null,
+      faceMatchPercentage: record?.face_match_percentage ?? record?.faceMatchPercentage ?? null,
       department: departmentName,
       designation: designationName,
       shiftName,
-      date: record?.date || record?.attendance_date || this.selectedDate,
+      date: normalizedDate,
       checkIn: record?.check_in || null,
       checkOut: record?.check_out || null,
       workHours:

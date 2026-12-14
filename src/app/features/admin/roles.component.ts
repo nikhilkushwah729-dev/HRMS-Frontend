@@ -323,6 +323,7 @@ export class RolesComponent implements OnInit {
 
     ngOnInit() {
         this.loadRoles();
+        this.loadPermissions();
     }
 
     loadRoles() {

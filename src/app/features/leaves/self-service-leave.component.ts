@@ -39,7 +39,7 @@ type CalendarCell = {
               Apply Leave
             </a>
             <a
-              routerLink="/self-service/requests/leave"
+              routerLink="/self-service/requests/time-off"
               class="inline-flex items-center justify-center rounded-md border border-slate-200 px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50"
             >
               Open Request Ledger
@@ -228,6 +228,11 @@ type CalendarCell = {
                   <h2 class="text-lg font-black text-slate-900">Leave Calendar</h2>
                   <p class="mt-1 text-sm text-slate-500">A month view of approved and pending leave dates.</p>
                 </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" (click)="shiftMonth(-1)" class="rounded border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50" aria-label="Previous month">&lsaquo;</button>
+                  <button type="button" (click)="shiftMonth(1)" class="rounded border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50" aria-label="Next month">&rsaquo;</button>
+                </div>
+              </div>
                 <div class="text-sm font-black text-slate-700">{{ monthLabel() }}</div>
               </div>
               <div class="mt-4 grid grid-cols-7 gap-2 text-center text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">
@@ -302,8 +307,8 @@ export class SelfServiceLeaveComponent {
   readonly upcomingApproved = computed(() => {
     const today = formatLocalIsoDate(new Date());
     return this.requests()
-      .filter((item) => item.status === 'approved' && item.endDate >= today)
-      .sort((a, b) => a.startDate.localeCompare(b.startDate))
+      .filter((item) => item.status === 'approved' && String(item.endDate || '').slice(0, 10) >= today)
+      .sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')))
       .slice(0, 4);
   });
   readonly filteredRequests = computed(() => {
@@ -341,7 +346,11 @@ export class SelfServiceLeaveComponent {
     }
     for (let day = 1; day <= total; day += 1) {
       const iso = buildLocalIsoDate(year, month, day);
-      const requests = this.requests().filter((item) => item.startDate <= iso && item.endDate >= iso);
+      const requests = this.requests().filter((item) => {
+        const startIso = String(item.startDate || '').slice(0, 10);
+        const endIso = String(item.endDate || '').slice(0, 10);
+        return Boolean(startIso && endIso && startIso <= iso && endIso >= iso);
+      });
       cells.push({ day, iso, requests });
     }
     while (cells.length % 7 !== 0) {
@@ -393,8 +402,13 @@ export class SelfServiceLeaveComponent {
     });
   }
 
+  shiftMonth(delta: number): void {
+    const current = this.monthCursor();
+    this.monthCursor.set(new Date(current.getFullYear(), current.getMonth() + delta, 1));
+  }
+
   openShortcut(kind: 'short-day' | 'under-time' | 'wfh' | 'outdoor-duty'): void {
-    this.router.navigate(['/self-service/requests/leave'], {
+    this.router.navigate(['/self-service/requests/time-off'], {
       queryParams: {
         source: 'self-service-leave',
         requestKind: kind,

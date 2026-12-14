@@ -60,7 +60,8 @@ import { LanguageService } from '../../../../core/services/language.service';
                       [ngClass]="{
                         'bg-amber-50 text-amber-600 border-amber-100': req.status === 'pending',
                         'bg-emerald-50 text-emerald-600 border-emerald-100': req.status === 'approved',
-                        'bg-rose-50 text-rose-600 border-rose-100': req.status === 'rejected'
+                        'bg-rose-50 text-rose-600 border-rose-100': req.status === 'rejected',
+                        'bg-slate-100 text-slate-500 border-slate-200': req.status === 'cancelled'
                       }"
                     >
                       {{ statusLabel(req.status) }}
@@ -101,6 +102,7 @@ export class EssRequestsLedgerComponent {
   statusLabel(status: string): string {
     if (status === 'approved') return this.t('common.approved');
     if (status === 'rejected') return this.t('common.rejected');
+    if (status === 'cancelled') return 'Cancelled';
     return this.t('common.pending');
   }
 }

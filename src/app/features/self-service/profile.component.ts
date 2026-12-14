@@ -1287,13 +1287,17 @@ import { compressImageDataUrl } from '../../core/utils/image-compression.util';
                     {{
                       doc.fileSizeKb
                         ? doc.fileSizeKb + ' KB'
-                        : doc.size || 'Unknown size'
+                        : doc.fileSize
+                          ? (doc.fileSize / 1024 | number:'1.0-1') + ' KB'
+                          : doc.size || 'Unknown size'
                     }}
-                    &bull; {{ doc.createdAt || doc.date | date: 'mediumDate' }}
+                    &bull; {{ doc.createdAt || doc.uploadedAt || doc.date | date: 'mediumDate' }}
                   </p>
                 </div>
                 <div class="flex gap-2">
                   <button
+                    type="button"
+                    (click)="downloadDocument(doc)"
                     class="rounded-md border border-slate-200 bg-white px-4 py-2 text-[10px] font-black uppercase tracking-widest text-slate-700 shadow-sm transition hover:bg-slate-50"
                   >
                     Download
@@ -1885,29 +1889,55 @@ export class ProfileComponent implements OnInit {
     });
   }
 
+  downloadDocument(doc: any) {
+    if (!doc?.id) return;
+    this.documentService.downloadDocument(Number(doc.id)).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = doc.fileName || doc.title || doc.name || `document-${doc.id}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.toastService.error('Failed to download document'),
+    });
+  }
+
   deleteDocument(id: number) {
     if (!confirm('Are you sure you want to delete this document?')) return;
-    this.employeeService.deleteDocument(id).subscribe(() => {
-      this.documents.update((docs) => docs.filter((d) => d.id !== id));
-      this.toastService.success('Document deleted');
+    this.employeeService.deleteDocument(id).subscribe({
+      next: () => {
+        this.documents.update((docs) => docs.filter((d) => d.id !== id));
+        this.toastService.success('Document deleted');
+      },
+      error: () => this.toastService.error('Failed to delete document'),
     });
   }
 
   deleteExperience(id: number) {
     if (!confirm('Are you sure you want to delete this experience entry?'))
       return;
-    this.employeeService.deleteExperience(id).subscribe(() => {
-      this.experience.update((exps) => exps.filter((e) => e.id !== id));
-      this.toastService.success('Experience deleted');
+    this.employeeService.deleteExperience(id).subscribe({
+      next: () => {
+        this.experience.update((exps) => exps.filter((e) => e.id !== id));
+        this.toastService.success('Experience deleted');
+      },
+      error: () => this.toastService.error('Failed to delete experience'),
     });
   }
 
   deleteEducation(id: number) {
     if (!confirm('Are you sure you want to delete this education entry?'))
       return;
-    this.employeeService.deleteEducation(id).subscribe(() => {
-      this.education.update((edu) => edu.filter((e) => e.id !== id));
-      this.toastService.success('Education deleted');
+    this.employeeService.deleteEducation(id).subscribe({
+      next: () => {
+        this.education.update((edu) => edu.filter((e) => e.id !== id));
+        this.toastService.success('Education deleted');
+      },
+      error: () => this.toastService.error('Failed to delete education'),
     });
   }
 
@@ -2194,7 +2224,7 @@ export class ProfileComponent implements OnInit {
     const html = `
       <html>
         <head>
-          <title>Official ID Card - \${this.fullName()}</title>
+          <title>Official ID Card - ${this.fullName()}</title>
           <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
           <style>
             * { box-sizing: border-box; }

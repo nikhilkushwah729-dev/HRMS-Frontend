@@ -32,6 +32,22 @@ export class AnnouncementService {
     this.announcementsCacheAt = 0;
   }
 
+  private normalizeAnnouncement(raw: any): Announcement {
+    return {
+      id: Number(raw?.id ?? 0),
+      org_id: Number(raw?.org_id ?? raw?.orgId ?? 0),
+      title: String(raw?.title ?? ''),
+      content: String(raw?.content ?? ''),
+      target: (raw?.target ?? 'all') as Announcement['target'],
+      target_id: raw?.target_id ?? raw?.targetId ?? null,
+      published_at: raw?.published_at ?? raw?.publishedAt ?? null,
+      expires_at: raw?.expires_at ?? raw?.expiresAt ?? null,
+      created_by: raw?.created_by ?? raw?.createdBy ?? null,
+      deleted_at: raw?.deleted_at ?? raw?.deletedAt ?? null,
+      created_at: String(raw?.created_at ?? raw?.createdAt ?? ''),
+    };
+  }
+
   getAnnouncements(forceRefresh = false): Observable<Announcement[]> {
     if (
       !forceRefresh &&
@@ -45,14 +61,17 @@ export class AnnouncementService {
     this.announcementsCacheAt = Date.now();
     this.announcementsCache$ = this.http
       .get<any>(`${this.apiUrl}/announcements`)
-      .pipe(map((res) => res.data), shareReplay(1));
+      .pipe(
+        map((res) => (Array.isArray(res?.data) ? res.data : []).map((a: any) => this.normalizeAnnouncement(a))),
+        shareReplay(1),
+      );
     return this.announcementsCache$;
   }
 
   getAnnouncement(id: number): Observable<Announcement> {
     return this.http
       .get<any>(`${this.apiUrl}/announcements/${id}`)
-      .pipe(map((res) => res.data));
+      .pipe(map((res) => this.normalizeAnnouncement(res?.data ?? res)));
   }
 
   createAnnouncement(
@@ -60,7 +79,10 @@ export class AnnouncementService {
   ): Observable<Announcement> {
     return this.http
       .post<any>(`${this.apiUrl}/announcements`, announcement)
-      .pipe(tap(() => this.clearAnnouncementsCache()), map((res) => res.data));
+      .pipe(
+        tap(() => this.clearAnnouncementsCache()),
+        map((res) => this.normalizeAnnouncement(res?.data ?? res)),
+      );
   }
 
   updateAnnouncement(
@@ -69,7 +91,10 @@ export class AnnouncementService {
   ): Observable<Announcement> {
     return this.http
       .put<any>(`${this.apiUrl}/announcements/${id}`, announcement)
-      .pipe(tap(() => this.clearAnnouncementsCache()), map((res) => res.data));
+      .pipe(
+        tap(() => this.clearAnnouncementsCache()),
+        map((res) => this.normalizeAnnouncement(res?.data ?? res)),
+      );
   }
 
   deleteAnnouncement(id: number): Observable<Announcement> {
@@ -77,6 +102,9 @@ export class AnnouncementService {
       .put<any>(`${this.apiUrl}/announcements/${id}`, {
         deleted_at: new Date().toISOString(),
       })
-      .pipe(tap(() => this.clearAnnouncementsCache()), map((res) => res.data));
+      .pipe(
+        tap(() => this.clearAnnouncementsCache()),
+        map((res) => this.normalizeAnnouncement(res?.data ?? res)),
+      );
   }
 }

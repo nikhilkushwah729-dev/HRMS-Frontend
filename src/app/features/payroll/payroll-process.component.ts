@@ -234,7 +234,7 @@ export class PayrollProcessComponent {
     const departmentId = Number(this.departmentId() || 0);
     if (!departmentId) return this.employees();
     return this.employees().filter(
-      (employee) => Number(employee.department?.id ?? 0) === departmentId,
+      (employee) => Number(employee.department?.id ?? employee.departmentId ?? 0) === departmentId,
     );
   });
 

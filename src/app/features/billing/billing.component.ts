@@ -1595,7 +1595,7 @@ export class BillingComponent implements OnInit, OnDestroy {
 
     // Determine plan to upgrade to from dynamically fetched plans catalog
     const chosenPlan = this.availablePaidPlans.find((p) => p.slug === 'basic') || this.availablePaidPlans[0];
-    const planId = chosenPlan ? Number(chosenPlan.id) : 1747805;
+    const planId = chosenPlan ? Number(chosenPlan.id) : undefined;
 
     // Collect all selected add-on slugs and IDs
     const selectedAddons = this.addOns.filter(a => a.selected);
@@ -1603,7 +1603,7 @@ export class BillingComponent implements OnInit, OnDestroy {
     const selectedAddonIds = selectedAddons.map(a => Number(a.id)).filter(id => !isNaN(id) && id > 0);
 
     const upgradePayload = {
-      planId,
+      ...(planId ? { planId } : {}),
       billingCycle,
       gateway: 'razorpay' as const,
       amount: Math.max(1, Math.round(this.grandTotal)),

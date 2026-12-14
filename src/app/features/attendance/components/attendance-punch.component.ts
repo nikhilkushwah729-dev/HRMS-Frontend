@@ -637,7 +637,7 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
 
   openFaceRegistration() {
     void this.router.navigate(['/face-registration'], {
-      queryParams: { returnUrl: '/self-service?openPunch=1' },
+      queryParams: { returnUrl: '/dashboard?openPunch=1' },
     });
   }
 

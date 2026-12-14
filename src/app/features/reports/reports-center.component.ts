@@ -1,6 +1,7 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 export interface ReportItem {
@@ -62,9 +63,9 @@ export interface ReportItem {
         </div>
 
         <div class="flex items-center gap-3 overflow-x-auto pb-2 lg:pb-0">
-          <button class="whitespace-nowrap rounded-full bg-slate-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">All Analytics</button>
-          <button class="whitespace-nowrap rounded-full bg-white px-6 py-2.5 text-sm font-bold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50">Custom Builder</button>
-          <button class="whitespace-nowrap rounded-full bg-white px-6 py-2.5 text-sm font-bold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50">Export Logs</button>
+          <button type="button" (click)="searchQuery.set('')" class="whitespace-nowrap rounded-full bg-slate-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">All Analytics</button>
+          <a routerLink="/reports" class="whitespace-nowrap rounded-full bg-white px-6 py-2.5 text-sm font-bold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50">Custom Builder</a>
+          <a routerLink="/admin/audit" class="whitespace-nowrap rounded-full bg-white px-6 py-2.5 text-sm font-bold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50">Export Logs</a>
         </div>
       </div>
 
@@ -84,7 +85,7 @@ export interface ReportItem {
               <article class="group relative overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-6 transition-all hover:-translate-y-1 hover:shadow-2xl hover:shadow-slate-200/50">
                 <div class="flex items-start justify-between">
                   <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-50 text-slate-900 transition-colors group-hover:bg-slate-900 group-hover:text-white">
-                    <svg [innerHTML]="report.icon" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"></svg>
+                    <svg [innerHTML]="safeIcon(report.icon)" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"></svg>
                   </div>
                   <button (click)="toggleFavorite(report)" class="text-amber-400 transition hover:scale-125">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.75l-6.172 3.245 1.179-6.873-4.993-4.867 6.9-1.002L12 2l3.086 6.253 6.9 1.002-4.993 4.867 1.179 6.873z"/></svg>
@@ -122,7 +123,7 @@ export interface ReportItem {
               <article class="group rounded-[1.25rem] border border-slate-100 bg-white p-5 transition-all hover:border-slate-200 hover:shadow-xl">
                 <div class="flex items-start justify-between">
                   <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 text-slate-600 transition-colors group-hover:bg-blue-50 group-hover:text-blue-600">
-                    <svg [innerHTML]="report.icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"></svg>
+                    <svg [innerHTML]="safeIcon(report.icon)" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"></svg>
                   </div>
                   <button (click)="toggleFavorite(report)" [class.text-amber-400]="report.isFavorite" [class.text-slate-200]="!report.isFavorite" class="transition hover:scale-110 hover:text-amber-400">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.75l-6.172 3.245 1.179-6.873-4.993-4.867 6.9-1.002L12 2l3.086 6.253 6.9 1.002-4.993 4.867 1.179 6.873z"/></svg>
@@ -157,7 +158,12 @@ export interface ReportItem {
   `]
 })
 export class ReportsCenterComponent implements OnInit {
+  private readonly sanitizer = inject(DomSanitizer);
   searchQuery = signal('');
+
+  safeIcon(svg: string): SafeHtml {
+    return this.sanitizer.bypassSecurityTrustHtml(svg);
+  }
 
   reports = signal<ReportItem[]>([
     { id: 'daily-attendance', name: 'Daily Attendance', category: 'Attendance', description: 'Summary of daily check-ins, check-outs, and absenteeism.', icon: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>', isFavorite: true },
@@ -211,12 +217,12 @@ export class ReportsCenterComponent implements OnInit {
       'daily-attendance': 'daily',
       'monthly-summary': 'monthly',
       'late-arrivals': 'late',
-      'salary-register': 'monthly',
-      'tax-summary': 'monthly',
-      'employee-directory': 'monthly',
-      'turnover-report': 'monthly',
-      'leave-utilization': 'monthly',
-      'balance-report': 'monthly'
+      'salary-register': 'payroll_register',
+      'tax-summary': 'payroll_register',
+      'employee-directory': 'emp_details',
+      'turnover-report': 'emp_details',
+      'leave-utilization': 'leave_request',
+      'balance-report': 'leave_balance'
     };
 
     return {

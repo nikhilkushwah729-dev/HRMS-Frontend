@@ -183,7 +183,7 @@ export class OAuthCallbackComponent implements OnInit {
         employeeData,
       );
       this.error.set(
-        `Failed to process authentication data: \${(e as Error).message}`,
+        `Failed to process authentication data: ${(e as Error).message}`,
       );
       this.loading.set(false);
     }

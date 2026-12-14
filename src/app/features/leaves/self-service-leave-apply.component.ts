@@ -173,6 +173,7 @@ export class SelfServiceLeaveApplyComponent {
   readonly leaveTypes = signal<LeaveTypeBalance[]>([]);
   readonly submitting = signal(false);
   readonly attachmentName = signal('');
+  readonly readingAttachment = signal(false);
   private attachmentData: string | null = null;
 
   readonly form = this.fb.group({
@@ -212,13 +213,30 @@ export class SelfServiceLeaveApplyComponent {
     if (!file) {
       this.attachmentData = null;
       this.attachmentName.set('');
+      this.readingAttachment.set(false);
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.toastService.show('Attachment must be 5MB or smaller.', 'error');
+      input.value = '';
+      this.attachmentData = null;
+      this.attachmentName.set('');
+      this.readingAttachment.set(false);
       return;
     }
 
     this.attachmentName.set(file.name);
+    this.readingAttachment.set(true);
     const reader = new FileReader();
     reader.onload = () => {
       this.attachmentData = typeof reader.result === 'string' ? reader.result : null;
+      this.readingAttachment.set(false);
+    };
+    reader.onerror = () => {
+      this.attachmentData = null;
+      this.readingAttachment.set(false);
+      this.toastService.show('Unable to read the selected file.', 'error');
     };
     reader.readAsDataURL(file);
   }
@@ -229,7 +247,16 @@ export class SelfServiceLeaveApplyComponent {
       return;
     }
 
+    if (this.readingAttachment()) {
+      this.toastService.show('Please wait for attachment upload to finish.', 'info');
+      return;
+    }
+
     const value = this.form.getRawValue();
+    if (String(value.endDate) < String(value.startDate)) {
+      this.toastService.show('End date cannot be before start date.', 'error');
+      return;
+    }
     const payload: LeaveApplyPayload = {
       leaveTypeId: Number(value.leaveTypeId),
       startDate: String(value.startDate),

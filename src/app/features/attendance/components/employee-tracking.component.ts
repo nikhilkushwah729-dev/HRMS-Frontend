@@ -28,9 +28,9 @@ import { interval, Subscription } from 'rxjs';
         <div class="flex-1 overflow-y-auto custom-scrollbar">
           <div *ngFor="let emp of filteredEmployees()" 
                (click)="selectEmployee(emp)"
-               [class.bg-primary-50]="selectedEmployee()?.id === emp.employee_id"
-               [class.border-l-4]="selectedEmployee()?.id === emp.employee_id"
-               [class.border-primary-600]="selectedEmployee()?.id === emp.employee_id"
+               [class.bg-primary-50]="selectedEmployee()?.id === emp.id"
+               [class.border-l-4]="selectedEmployee()?.id === emp.id"
+               [class.border-primary-600]="selectedEmployee()?.id === emp.id"
                class="p-4 border-b border-slate-50 cursor-pointer hover:bg-slate-50 transition-colors flex items-center gap-3">
             <div class="relative">
                 <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-xs uppercase border border-slate-200 overflow-hidden">

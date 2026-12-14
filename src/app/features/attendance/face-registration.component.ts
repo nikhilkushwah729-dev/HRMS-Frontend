@@ -682,7 +682,7 @@ import { User } from '../../core/models/auth.model';
                 </td>
                 <td class="px-4 py-3">
                   <button
-                    *ngIf="emp.employeeId === currentUser?.id"
+                    *ngIf="emp.employeeId === targetEmployeeId()"
                     (click)="deleteRegistration(emp.employeeId)"
                     class="text-xs font-medium text-error hover:text-red-700"
                   >
@@ -730,9 +730,17 @@ export class FaceRegistrationComponent implements OnInit, OnDestroy {
   private autoScanBusy = false;
   private faceTurnAway = false;
 
+  targetEmployeeId = signal<number | null>(null);
+
   ngOnInit() {
     this.currentUser = this.authService.getStoredUser();
     this.returnUrl.set(this.route.snapshot.queryParamMap.get('returnUrl'));
+    const paramEmpId = Number(this.route.snapshot.queryParamMap.get('employeeId') ?? 0);
+    const resolvedEmpId =
+      (Number.isFinite(paramEmpId) && paramEmpId > 0 ? paramEmpId : 0) ||
+      Number(this.currentUser?.employeeId ?? this.currentUser?.id ?? 0) ||
+      null;
+    this.targetEmployeeId.set(resolvedEmpId);
     this.loadRegisteredEmployees();
     this.checkFaceRegistration();
     void this.faceRecognitionService.primeFaceEngine();
@@ -762,10 +770,11 @@ export class FaceRegistrationComponent implements OnInit, OnDestroy {
   // ==================== CHECK REGISTRATION ====================
 
   checkFaceRegistration() {
-    if (!this.currentUser?.id) return;
+    const employeeId = this.targetEmployeeId();
+    if (!employeeId) return;
 
     this.faceRecognitionService
-      .hasRegisteredFace(this.currentUser.id)
+      .hasRegisteredFace(employeeId)
       .subscribe({
         next: (hasFace) => {
           this.faceRegistered.set(hasFace);
@@ -1034,7 +1043,8 @@ export class FaceRegistrationComponent implements OnInit, OnDestroy {
   }
 
   private async registerFaceFromLiveVideo(video: HTMLVideoElement) {
-    if (!this.currentUser) return;
+    const employeeId = this.targetEmployeeId();
+    if (!this.currentUser || !employeeId) return;
 
     this.isProcessing.set(true);
     this.registrationSuccess.set(false);
@@ -1043,7 +1053,7 @@ export class FaceRegistrationComponent implements OnInit, OnDestroy {
     try {
       const res = await firstValueFrom(
         this.faceRecognitionService.registerFaceFromVideo(
-          this.currentUser.id!,
+          employeeId,
           this.currentOrgId() ?? 0,
           video,
         ),
@@ -1141,7 +1151,8 @@ export class FaceRegistrationComponent implements OnInit, OnDestroy {
   // ==================== REGISTRATION ====================
 
   registerFace() {
-    if (!this.capturedImage() || !this.currentUser) return;
+    const employeeId = this.targetEmployeeId();
+    if (!this.capturedImage() || !employeeId) return;
     if (!this.currentOrgId()) {
       this.toastService.error('Organization context missing. Please sign in again.');
       return;
@@ -1155,7 +1166,7 @@ export class FaceRegistrationComponent implements OnInit, OnDestroy {
 
     this.faceRecognitionService
       .registerFace(
-        this.currentUser.id!,
+        employeeId,
         this.currentOrgId() ?? 0,
         this.capturedImage()!,
       )
@@ -1212,72 +1223,71 @@ export class FaceRegistrationComponent implements OnInit, OnDestroy {
 
   // ==================== TEST ATTENDANCE ====================
 
-  testAttendance() {
-    if (!this.currentOrgId()) {
+  async testAttendance() {
+    const employeeId = this.targetEmployeeId();
+    if (!this.currentOrgId() || !employeeId) {
       this.toastService.error('Organization context missing. Please sign in again.');
       return;
     }
     this.isProcessing.set(true);
+    this.stopAutoScan();
 
     // Start camera and capture
-    this.startCamera();
+    await this.startCamera();
+    if (!this.isCameraReady()) {
+      this.isProcessing.set(false);
+      this.toastService.error('Camera not ready');
+      return;
+    }
 
-    setTimeout(() => {
-      if (!this.isCameraReady()) {
-        this.isProcessing.set(false);
-        this.toastService.error('Camera not ready');
-        return;
-      }
+    const video = this.videoElement.nativeElement;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
 
-      const video = this.videoElement.nativeElement;
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
+    if (!ctx || !video.videoWidth) {
+      this.isProcessing.set(false);
+      return;
+    }
 
-      if (!ctx || !video.videoWidth) {
-        this.isProcessing.set(false);
-        return;
-      }
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
 
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      ctx.drawImage(video, 0, 0);
+    const imageData = canvas.toDataURL('image/jpeg', 0.9);
 
-      const imageData = canvas.toDataURL('image/jpeg', 0.9);
+    this.faceRecognitionService
+      .verifyAndMarkAttendance(
+        employeeId,
+        this.currentOrgId() ?? 0,
+        imageData,
+        'check_in',
+      )
+      .subscribe({
+        next: (res) => {
+          this.isProcessing.set(false);
+          this.stopCamera();
 
-      this.faceRecognitionService
-        .verifyAndMarkAttendance(
-          this.currentUser!.id!,
-          this.currentOrgId() ?? 0,
-          imageData,
-          'check_in',
-        )
-        .subscribe({
-          next: (res) => {
-            this.isProcessing.set(false);
-            this.stopCamera();
-
-            if (res.success) {
-              this.toastService.success(
-                `Welcome ${res.employee?.name}! Attendance marked.`,
-              );
-              // TTS is handled in service
-            } else {
-              this.toastService.error(res.message);
-              this.faceRecognitionService.speakError(res.message);
-            }
-          },
-          error: (err) => {
-            this.isProcessing.set(false);
-            this.stopCamera();
-            const message =
-              err?.error?.message ||
-              err?.friendlyMessage ||
-              'Verification failed';
-            this.toastService.error(message);
-            this.faceRecognitionService.speakError(message);
-          },
-        });
-    }, 1500);
+          if (res.success) {
+            this.toastService.success(
+              `Welcome ${res.employee?.name}! Attendance marked.`,
+            );
+            // TTS is handled in service
+          } else {
+            this.toastService.error(res.message);
+            this.faceRecognitionService.speakError(res.message);
+          }
+        },
+        error: (err) => {
+          this.isProcessing.set(false);
+          this.stopCamera();
+          const message =
+            err?.error?.message ||
+            err?.friendlyMessage ||
+            'Verification failed';
+          this.toastService.error(message);
+          this.faceRecognitionService.speakError(message);
+        },
+      });
   }
 
   // ==================== EMPLOYEE MANAGEMENT ====================
@@ -1306,7 +1316,7 @@ export class FaceRegistrationComponent implements OnInit, OnDestroy {
       next: () => {
         this.toastService.success('Face registration removed');
 
-        if (employeeId === this.currentUser?.id) {
+        if (employeeId === this.targetEmployeeId()) {
           this.faceRegistered.set(false);
         }
 

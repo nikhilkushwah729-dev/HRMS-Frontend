@@ -94,6 +94,7 @@ export class RoleService {
     createRole(data: { name: string; description?: string; permissions?: number[] }): Observable<Role> {
         const payload = {
             roleName: data.name,
+            description: data.description,
             permissions: data.permissions || []
         };
 
@@ -123,6 +124,7 @@ export class RoleService {
     updateRole(id: number, data: { name?: string; description?: string; permissions?: number[] }): Observable<Role> {
         const payload = {
             roleName: data.name,
+            description: data.description,
             permissions: data.permissions
         };
 

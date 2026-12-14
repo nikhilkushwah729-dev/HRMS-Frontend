@@ -505,13 +505,14 @@ export class SettingsComponent implements OnInit {
             description: '',
             name: '',
           });
+          this.savingDepartment.set(false);
           this.toastService.success('Department created successfully');
         },
         error: (err) => {
           console.error('Failed to create department', err);
+          this.savingDepartment.set(false);
           this.toastService.error('Failed to create department');
         },
-        complete: () => this.savingDepartment.set(false),
       });
   }
 
@@ -525,13 +526,14 @@ export class SettingsComponent implements OnInit {
       next: (designation) => {
         this.designations.update((list) => [designation, ...list]);
         this.designationForm.reset({ departmentId: null, name: '' });
+        this.savingDesignation.set(false);
         this.toastService.success('Designation created successfully');
       },
       error: (err) => {
         console.error('Failed to create designation', err);
+        this.savingDesignation.set(false);
         this.toastService.error('Failed to create designation');
       },
-      complete: () => this.savingDesignation.set(false),
     });
   }
 

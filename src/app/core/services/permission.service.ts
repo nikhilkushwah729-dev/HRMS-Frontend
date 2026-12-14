@@ -291,8 +291,8 @@ export class PermissionService {
     '/add-ons/guide': { modules: ['dashboard'], keys: ['addons.view'] },
     '/settings': { modules: ['settings'] },
     '/employees': { modules: ['employees'] },
-    '/employees/add': { modules: ['employees'] },
-    '/employees/edit': { modules: ['employees'] },
+    '/employees/add': { modules: ['employees'], keys: ['employee.create'] },
+    '/employees/edit': { modules: ['employees'], keys: ['employee.update'] },
     '/employees/view': { modules: ['employees'] },
     '/attendance': { modules: ['attendance'] },
     '/attendance/register': {
@@ -380,6 +380,7 @@ export class PermissionService {
     '/timesheet/pending': { modules: ['timesheets'] },
     '/timesheet/reports': { modules: ['timesheets'] },
     '/admin/audit': { modules: ['audit'] },
+    '/admin/kiosks': { modules: ['kiosks', 'attendance'], keys: ['kiosk_manage', 'attendance.team.view'] },
     '/admin/settings': { modules: ['settings'] },
     '/admin/geofence': { modules: ['geofence'] },
     '/admin/team-attendance': { modules: ['attendance'] },
@@ -565,7 +566,7 @@ export class PermissionService {
     leave_update: { modules: ['leaves'], keys: ['leave.update'] },
     leave_approve: {
       modules: ['leaves'],
-      keys: ['leaves.approve', 'leave.approve'],
+      keys: ['leaves.approve', 'leave.approve', 'attendance.regularization.view'],
     },
     leave_reject: { modules: ['leaves'], keys: ['leave.reject'] },
     leave_process: { modules: ['leaves'], keys: ['leave.process'] },
@@ -583,13 +584,17 @@ export class PermissionService {
     },
     reports_export: { modules: ['reports'], keys: ['reports.export'] },
     settings_read: {
-      modules: ['settings'],
-      keys: ['settings.view', 'settings.read'],
+      modules: ['settings', 'audit'],
+      keys: ['settings.view', 'settings.read', 'audit.view'],
     },
     settings_update: { modules: ['settings'], keys: ['settings.manage'] },
+    audit_read: {
+      modules: ['audit'],
+      keys: ['audit.view'],
+    },
     rbac_manage: {
-      modules: ['roles'],
-      keys: ['roles.view', 'roles.assign', 'roles.manage'],
+      modules: ['roles', 'audit'],
+      keys: ['roles.view', 'roles.assign', 'roles.manage', 'audit.view'],
     },
     module5_view: {
       modules: ['attendance'],

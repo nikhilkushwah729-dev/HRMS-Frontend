@@ -500,11 +500,15 @@ export class EmployeeService {
     }
 
     addExperience(data: any): Observable<any> {
-        return this.http.post<any>(`${this.apiUrl}/experiences`, data);
+        return this.http.post<any>(`${this.apiUrl}/experiences`, data).pipe(
+            map(res => res?.data ?? res)
+        );
     }
 
     updateExperience(id: number, data: any): Observable<any> {
-        return this.http.put<any>(`${this.apiUrl}/experiences/${id}`, data);
+        return this.http.put<any>(`${this.apiUrl}/experiences/${id}`, data).pipe(
+            map(res => res?.data ?? res)
+        );
     }
 
     deleteExperience(id: number): Observable<void> {
@@ -519,11 +523,15 @@ export class EmployeeService {
     }
 
     addEducation(data: any): Observable<any> {
-        return this.http.post<any>(`${this.apiUrl}/education`, data);
+        return this.http.post<any>(`${this.apiUrl}/education`, data).pipe(
+            map(res => res?.data ?? res)
+        );
     }
 
     updateEducation(id: number, data: any): Observable<any> {
-        return this.http.put<any>(`${this.apiUrl}/education/${id}`, data);
+        return this.http.put<any>(`${this.apiUrl}/education/${id}`, data).pipe(
+            map(res => res?.data ?? res)
+        );
     }
 
     deleteEducation(id: number): Observable<void> {

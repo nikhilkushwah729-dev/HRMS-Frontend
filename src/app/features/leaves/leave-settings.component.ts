@@ -371,6 +371,7 @@ export class LeaveSettingsComponent {
   }
 
   deleteLeaveType(id: number): void {
+    if (!confirm('Are you sure you want to delete this leave type?')) return;
     this.leaveService.deleteLeaveType(id).subscribe({
       next: () => {
         this.toastService.show('Leave type deleted successfully.', 'success');
@@ -401,6 +402,7 @@ export class LeaveSettingsComponent {
   }
 
   deleteHoliday(id: number): void {
+    if (!confirm('Are you sure you want to delete this holiday?')) return;
     this.organizationService.deleteHoliday(id).subscribe({
       next: () => {
         this.toastService.show('Holiday deleted successfully.', 'success');

@@ -204,23 +204,27 @@ export class HolidayComponent implements OnInit {
     }
 
     this.saving.set(true);
+    const isEdit = Boolean(this.editingId());
     const payload = this.holidayForm.getRawValue();
-    const request$ = this.editingId()
+    const request$ = isEdit
       ? this.organizationService.updateHoliday(this.editingId()!, payload)
       : this.organizationService.createHoliday(payload);
 
     request$.subscribe({
       next: (holiday) => {
         this.holidays.update((items) =>
-          this.editingId()
+          isEdit
             ? items.map((item) => item.id === holiday.id ? holiday : item)
             : [holiday, ...items.filter((item) => item.id !== holiday.id)]
         );
         this.resetForm();
-        this.toastService.success(this.editingId() ? 'Holiday updated successfully.' : 'Holiday saved successfully.');
+        this.saving.set(false);
+        this.toastService.success(isEdit ? 'Holiday updated successfully.' : 'Holiday saved successfully.');
       },
-      error: () => this.toastService.error('Failed to save holiday.'),
-      complete: () => this.saving.set(false)
+      error: () => {
+        this.saving.set(false);
+        this.toastService.error('Failed to save holiday.');
+      },
     });
   }
 

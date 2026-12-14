@@ -148,8 +148,16 @@ export class AccessControlService {
     if (!addon) return true;
     if (!user) return false;
 
+    const normalizedAddons = new Map<string, boolean>();
+    for (const [addonKey, enabled] of Object.entries(user.addons ?? {})) {
+      normalizedAddons.set(addonKey.toLowerCase(), this.normalizeBoolean(enabled));
+    }
+
     const addonKeys = this.normalizeList(addon);
-    return addonKeys.every((key) => this.normalizeBoolean(user.addons?.[key]));
+    return addonKeys.every((key) => {
+      const direct = this.normalizeBoolean(user.addons?.[key]);
+      return direct || Boolean(normalizedAddons.get(key.toLowerCase()));
+    });
   }
 
   hasTab(

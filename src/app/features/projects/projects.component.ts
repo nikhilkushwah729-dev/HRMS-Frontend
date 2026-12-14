@@ -230,7 +230,7 @@ import {
                       project.status === 'completed',
                   }"
                 >
-                  {{ project.status.split('_').join(' ') }}
+                  {{ (project.status || 'active').split('_').join(' ') }}
                 </span>
                 <div class="text-slate-400 text-xs font-bold">
                   {{ project.progress || 0 }}% done
@@ -368,69 +368,9 @@ export class ProjectsComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        // MOCK DATA for perfect UI
-        this.projects.set([
-          {
-            id: 1,
-            name: 'Website Redesign',
-            description:
-              'Modernizing the corporate website with a Figma-inspired design system and dynamic components.',
-            status: 'active',
-            progress: 75,
-            deadline: '2025-04-15',
-            team_size: 4,
-            members: [
-              { id: 1, firstName: 'R' },
-              { id: 2, firstName: 'P' },
-              { id: 3, firstName: 'A' },
-              { id: 4, firstName: 'S' },
-            ] as any[],
-          },
-          {
-            id: 2,
-            name: 'Cloud Migration',
-            description:
-              'Transitioning on-premise legacy infrastructure to a scalable AWS architecture for better reliability.',
-            status: 'planning',
-            progress: 30,
-            deadline: '2025-06-30',
-            team_size: 2,
-            members: [
-              { id: 1, firstName: 'R' },
-              { id: 5, firstName: 'V' },
-            ] as any[],
-          },
-          {
-            id: 3,
-            name: 'HR Portal Phase 2',
-            description:
-              'Expanding the HR portal with advanced analytics, report generation center, and expense tracking.',
-            status: 'active',
-            progress: 45,
-            deadline: '2025-05-20',
-            team_size: 3,
-            members: [
-              { id: 2, firstName: 'P' },
-              { id: 3, firstName: 'A' },
-              { id: 6, firstName: 'N' },
-            ] as any[],
-          },
-          {
-            id: 4,
-            name: 'Mobile App API',
-            description:
-              'Building robust RESTful APIs for the upcoming cross-platform mobile application.',
-            status: 'on_hold',
-            progress: 15,
-            deadline: '2025-08-15',
-            team_size: 2,
-            members: [
-              { id: 1, firstName: 'R' },
-              { id: 4, firstName: 'S' },
-            ] as any[],
-          },
-        ]);
+        this.projects.set([]);
         this.loading.set(false);
+        this.toastService.error('Unable to load projects right now.');
       },
     });
   }

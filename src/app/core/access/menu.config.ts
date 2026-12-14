@@ -109,7 +109,7 @@ export const SAAS_MENU_SECTIONS: MenuSectionConfig[] = [
         context: 'Self Service',
         accent: 'bg-amber-500',
         quickLinkTone: 'bg-amber-50 text-amber-700',
-        permission: ['attendance.regularization.view', 'leaves.approve', 'regularization.view'],
+        permission: ['attendance.regularization.view', 'leave.approve', 'leaves.approve', 'regularization.view'],
       },
       {
         id: 'self-my-requests',
@@ -348,7 +348,6 @@ export const SAAS_MENU_SECTIONS: MenuSectionConfig[] = [
         id: 'attendance-visits',
         label: 'Visits',
         route: '/visit-management',
-        roles: ['admin'],
         icon: 'visitors',
         moduleSlug: 'visitorManagement',
         description: 'Field visits and visitor management workspace.',

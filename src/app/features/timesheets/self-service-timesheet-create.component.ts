@@ -186,8 +186,10 @@ export class SelfServiceTimesheetCreateComponent {
       return;
     }
 
-    if (!this.form.value.startTime && !this.form.value.endTime && !this.form.value.totalHours) {
-      this.errorMessage.set('Provide start and end time or enter total hours.');
+    const hasTimePair = Boolean(this.form.value.startTime && this.form.value.endTime);
+    const hasHours = Number(this.form.value.totalHours ?? 0) > 0;
+    if (!hasTimePair && !hasHours) {
+      this.errorMessage.set('Provide both start and end time or enter total hours.');
       return;
     }
 

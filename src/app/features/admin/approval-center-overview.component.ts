@@ -57,7 +57,7 @@ export class ApprovalCenterOverviewComponent implements OnInit {
       kicker: 'Leave',
       title: 'Leave Approvals',
       description: 'Leave applications waiting for action.',
-      route: '/admin/approvals/leave',
+      route: '/approval-center/pending',
       count: (this.leaveDashboard()?.requests ?? []).filter(
         (item) =>
           item.employeeId !== this.currentEmployeeId && item.status === 'pending',
@@ -67,7 +67,7 @@ export class ApprovalCenterOverviewComponent implements OnInit {
       kicker: 'Attendance',
       title: 'Regularization Approvals',
       description: 'Attendance correction queue.',
-      route: '/admin/approvals/regularization',
+      route: '/approval-center/pending',
       count: this.regularizations().filter(
         (item) =>
           item.employeeId !== this.currentEmployeeId &&
@@ -79,7 +79,7 @@ export class ApprovalCenterOverviewComponent implements OnInit {
       kicker: 'Attendance',
       title: 'Overtime Approvals',
       description: 'Overtime requests pending review.',
-      route: '/admin/approvals/overtime',
+      route: '/approval-center/pending',
       count: this.regularizations().filter(
         (item) =>
           item.employeeId !== this.currentEmployeeId &&
@@ -91,7 +91,7 @@ export class ApprovalCenterOverviewComponent implements OnInit {
       kicker: 'Expense',
       title: 'Expense Approvals',
       description: 'Claims waiting in finance workflow.',
-      route: '/admin/approvals/expense',
+      route: '/approval-center/pending',
       count: this.expenses().filter(
         (item) =>
           item.employeeId !== this.currentEmployeeId && item.status === 'pending',

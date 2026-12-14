@@ -120,6 +120,7 @@ export class AuditLogService {
     let params = new HttpParams().set('page', page).set('limit', limit);
     if (module) params = params.set('module', module);
     if (filter?.action) params = params.set('action', filter.action);
+    if (filter?.employeeId) params = params.set('employeeId', String(filter.employeeId));
     if (filter?.status) params = params.set('status', filter.status);
     if (filter?.startDate) params = params.set('startDate', filter.startDate);
     if (filter?.endDate) params = params.set('endDate', filter.endDate);
@@ -168,6 +169,7 @@ export class AuditLogService {
     let params = new HttpParams();
     if (filter?.module) params = params.set('module', filter.module);
     if (filter?.action) params = params.set('action', filter.action);
+    if (filter?.employeeId) params = params.set('employeeId', String(filter.employeeId));
     if (filter?.status) params = params.set('status', filter.status);
     if (filter?.startDate) params = params.set('startDate', filter.startDate);
     if (filter?.endDate) params = params.set('endDate', filter.endDate);
@@ -176,8 +178,8 @@ export class AuditLogService {
     return this.http.get<any>(`${this.apiUrl}/export`, { params });
   }
 
-  exportToCSV(): void {
-    this.exportLogs().subscribe({
+  exportToCSV(filter?: AuditLogFilter): void {
+    this.exportLogs(filter).subscribe({
       next: (res) => {
         const csvContent = res.data || res;
         if (!csvContent) return;

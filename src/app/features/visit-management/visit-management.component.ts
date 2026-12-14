@@ -477,53 +477,6 @@ import { User } from '../../core/models/auth.model';
               }
             </div>
           </article>
-
-          <div class="grid gap-6 xl:grid-cols-2">
-            <article class="app-surface-card overflow-hidden !rounded-xl p-0">
-              <div class="border-b border-slate-100 bg-slate-50/20 px-6 py-5">
-                <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-400">Queue Management</p>
-                <h2 class="mt-2 text-xl font-black text-slate-900">Upcoming Queue</h2>
-              </div>
-              <div class="divide-y divide-slate-100">
-                @for (item of dashboard().upcomingVisits; track item.id) {
-                  <div class="flex items-center gap-4 px-6 py-5 transition hover:bg-slate-50">
-                    <div class="h-2 w-2 rounded-full" [ngClass]="statusClass(item.status)"></div>
-                    <div class="min-w-0 flex-1">
-                      <p class="truncate text-sm font-bold text-slate-900">{{ item.title }}</p>
-                      <p class="mt-1 text-xs text-slate-500">{{ item.scheduledStart | date:'dd MMM, hh:mm a' }}</p>
-                    </div>
-                    <span class="text-[10px] font-black uppercase text-slate-400">{{ statusLabel(item.status) }}</span>
-                  </div>
-                } @empty {
-                  <div class="py-12 text-center text-sm font-bold text-slate-300">No entries in upcoming queue</div>
-                }
-              </div>
-            </article>
-
-            <article class="app-surface-card overflow-hidden !rounded-xl p-0">
-              <div class="border-b border-slate-100 bg-slate-50/20 px-6 py-5">
-                <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-400">Operational Log</p>
-                <h2 class="mt-2 text-xl font-black text-slate-900">Recent Activity</h2>
-              </div>
-              <div class="divide-y divide-slate-100">
-                @for (activity of dashboard().recentActivity; track activity.visitId + '-' + activity.createdAt) {
-                  <div class="px-6 py-5 transition hover:bg-slate-50">
-                    <div class="flex items-center justify-between">
-                      <p class="truncate text-sm font-bold text-slate-900">{{ activity.visitTitle }}</p>
-                      <span class="text-[9px] font-black uppercase text-teal-600">{{ statusLabel(activity.noteType) }}</span>
-                    </div>
-                    <p class="mt-1.5 line-clamp-2 text-xs text-slate-500">{{ activity.content }}</p>
-                    <div class="mt-3 flex items-center justify-between">
-                       <span class="text-[10px] font-bold text-slate-400">{{ activity.employee?.name || 'System' }}</span>
-                       <span class="text-[10px] text-slate-400">{{ activity.createdAt | date:'dd MMM, HH:mm' }}</span>
-                    </div>
-                  </div>
-                } @empty {
-                  <div class="py-12 text-center text-sm font-bold text-slate-300">No recent activity detected</div>
-                }
-              </div>
-            </article>
-          </div>
         </section>
       </div>
     </div>

@@ -641,7 +641,7 @@ export type CatalogItem = {
                               } @else if (currentReportType() === 'leave_request') {
                                 @for (req of leaveRequestRows(); track req.id) {
                                   <tr class="hover:bg-slate-50/50 transition">
-                                    <td class="px-5 py-4 text-sm font-bold text-slate-900">{{ req.employee?.fullName || 'Employee #' + req.employeeId }}</td>
+                                    <td class="px-5 py-4 text-sm font-bold text-slate-900">{{ req.employee?.fullName || ((req.employee?.firstName || '') + ' ' + (req.employee?.lastName || '')).trim() || ('Employee #' + req.employeeId) }}</td>
                                     <td class="px-5 py-4 text-sm text-slate-600">{{ req.leaveType?.typeName || 'General Leave' }}</td>
                                     <td class="px-5 py-4 text-sm text-slate-600">{{ req.startDate | date:'shortDate' }} - {{ req.endDate | date:'shortDate' }}</td>
                                     <td class="px-5 py-4 text-center text-sm font-bold text-slate-800">{{ req.totalDays }}</td>
@@ -656,8 +656,8 @@ export type CatalogItem = {
                                   <tr class="hover:bg-slate-50/50 transition">
                                     <td class="px-5 py-4 font-bold text-sm text-slate-900">{{ dept.name }}</td>
                                     <td class="px-5 py-4 text-sm text-slate-600">{{ dept.managerName || 'Operations Head' }}</td>
-                                    <td class="px-5 py-4 text-center text-sm font-semibold text-slate-800">{{ dept.totalEmployees || 12 }}</td>
-                                    <td class="px-5 py-4 text-center text-sm font-semibold text-emerald-600">{{ dept.activeEmployees || 11 }}</td>
+                                    <td class="px-5 py-4 text-center text-sm font-semibold text-slate-800">{{ dept.totalEmployees ?? 0 }}</td>
+                                    <td class="px-5 py-4 text-center text-sm font-semibold text-emerald-600">{{ dept.activeEmployees ?? 0 }}</td>
                                     <td class="px-5 py-4 text-right">
                                       <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 uppercase">Operational</span>
                                     </td>
@@ -1188,10 +1188,10 @@ export class ReportsComponent implements OnInit {
         if (points.length) {
           this.weeklyReports.set(points.map((p: any) => ({
             day: p.day || p.date || 'Day',
-            present: Number(p.present || 22),
-            absent: Number(p.absent || 2),
-            late: Number(p.late || 1),
-            rate: Number(p.rate || p.attendancePercentage || 91.5)
+            present: Number(p.present ?? 0),
+            absent: Number(p.absent ?? 0),
+            late: Number(p.late ?? 0),
+            rate: Number(p.rate ?? p.attendancePercentage ?? 0)
           })));
         } else {
           this.setFallbackWeekly();
@@ -1541,12 +1541,12 @@ export class ReportsComponent implements OnInit {
       case 'monthly': {
         const m = this.monthlyReport();
         return [
-          { label: 'Working Days', value: m?.workingDays || 22, description: 'Standard billable working days' },
-          { label: 'Present Avg', value: m?.present || 20, description: 'Average active headcount' },
-          { label: 'Absent Avg', value: m?.absent || 2, description: 'Unaccounted / absent count' },
-          { label: 'Late Marks', value: m?.late || 1, description: 'Punctuality exceptions' },
-          { label: 'Overtime', value: `${m?.totalOvertimeHours || 25}h`, description: 'Extra logged overtime' },
-          { label: 'Attendance %', value: `${(m?.averageAttendance || 90.9).toFixed(1)}%`, description: 'Overall monthly presence' }
+          { label: 'Working Days', value: m?.workingDays ?? 0, description: 'Standard billable working days' },
+          { label: 'Present Avg', value: m?.present ?? 0, description: 'Average active headcount' },
+          { label: 'Absent Avg', value: m?.absent ?? 0, description: 'Unaccounted / absent count' },
+          { label: 'Late Marks', value: m?.late ?? 0, description: 'Punctuality exceptions' },
+          { label: 'Overtime', value: `${m?.totalOvertimeHours ?? 0}h`, description: 'Extra logged overtime' },
+          { label: 'Attendance %', value: `${(m?.averageAttendance ?? 0).toFixed(1)}%`, description: 'Overall monthly presence' }
         ];
       }
       case 'late':

@@ -29,7 +29,7 @@ export class TrackingService {
         // Start background tracking if the addon is active
         interval(60000) // Every minute
             .pipe(
-                filter(() => this.orgService.activeModules().includes('tracking')),
+                filter(() => this.orgService.activeModules().includes('employeetracking')),
                 switchMap(() => this.pulseLocation())
             )
             .subscribe({

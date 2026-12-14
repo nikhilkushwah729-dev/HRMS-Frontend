@@ -564,6 +564,11 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (!this.organizationService.isModuleEnabled('facerecognition')) {
+      this.showPunchModal.set(true);
+      return;
+    }
+
     try {
       const isRegistered = await firstValueFrom(
         this.faceRecognitionService.hasRegisteredFace(employeeId)
@@ -572,7 +577,7 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
       if (!isRegistered) {
         this.toastService.info('Please register your face first to mark attendance.');
         void this.router.navigate(['/face-registration'], {
-          queryParams: { returnUrl: '/self-service?openPunch=1' },
+          queryParams: { returnUrl: '/dashboard?openPunch=1' },
         });
         return;
       }
@@ -582,7 +587,7 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
       console.error('Error verifying face registration status', err);
       this.toastService.info('Please register your face first to mark attendance.');
       void this.router.navigate(['/face-registration'], {
-        queryParams: { returnUrl: '/self-service?openPunch=1' },
+        queryParams: { returnUrl: '/dashboard?openPunch=1' },
       });
     }
   }

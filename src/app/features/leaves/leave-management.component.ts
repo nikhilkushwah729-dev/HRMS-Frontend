@@ -295,8 +295,10 @@ export class LeaveManagementComponent {
         const employee = this.findEmployee(item.employeeId);
         if (Number(employee?.designationId ?? 0) !== Number(this.selectedDesignationId)) return false;
       }
-      if (this.dateFrom && item.endDate < this.dateFrom) return false;
-      if (this.dateTo && item.startDate > this.dateTo) return false;
+      const startIso = String(item.startDate || '').slice(0, 10);
+      const endIso = String(item.endDate || '').slice(0, 10);
+      if (this.dateFrom && endIso < this.dateFrom) return false;
+      if (this.dateTo && startIso > this.dateTo) return false;
       if (!term) return true;
       const haystack = [
         this.employeeName(item),
@@ -473,7 +475,12 @@ export class LeaveManagementComponent {
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    URL.revokeObjectURL(url);
+    link.href = url;
+    link.download = `leave-requests-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   private readonly aiAssistant = inject(AiEmployeeAssistantService);
@@ -486,12 +493,24 @@ export class LeaveManagementComponent {
     this.aiLeaveLoading = true;
     this.aiLeaveResult = null;
 
+    const itemStart = String(item.startDate || '').slice(0, 10);
+    const itemEnd = String(item.endDate || '').slice(0, 10);
+    const overlappingApproved = this.requests().filter((r) => {
+      if (r.id === item.id || r.status !== 'approved') return false;
+      const rStart = String(r.startDate || '').slice(0, 10);
+      const rEnd = String(r.endDate || '').slice(0, 10);
+      return Boolean(itemStart && itemEnd && rStart && rEnd && rEnd >= itemStart && rStart <= itemEnd);
+    }).length;
+    const matchedBalance = this.leaveTypes().find(
+      (b) => b.id === item.leaveTypeId || b.type === item.leaveType?.typeName,
+    );
+
     this.aiAssistant
       .recommendLeaveApproval({
         durationDays: item.totalDays,
-        leaveBalance: 12,
+        leaveBalance: matchedBalance?.remaining ?? matchedBalance?.total ?? 12,
         teamMembersCount: this.employees().length || 5,
-        overlappingLeavesCount: this.requests().filter((r) => r.status === 'approved').length,
+        overlappingLeavesCount: overlappingApproved,
         leaveType: item.leaveType?.typeName || 'Leave',
       })
       .subscribe({

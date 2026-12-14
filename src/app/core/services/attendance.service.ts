@@ -333,6 +333,49 @@ export class AttendanceService {
         return `${this.assetBaseUrl}/${url.replace(/^\.?\//, '')}`;
     }
 
+    private extractIsoDateOnly(value: unknown): string {
+        if (value instanceof Date && !Number.isNaN(value.getTime())) {
+            const year = value.getFullYear();
+            const month = String(value.getMonth() + 1).padStart(2, '0');
+            const day = String(value.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+                return trimmed;
+            }
+            const isoOffsetMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})T.*[+-]\d{2}:?\d{2}$/);
+            if (isoOffsetMatch) {
+                return isoOffsetMatch[1];
+            }
+            const parsed = new Date(trimmed);
+            if (!Number.isNaN(parsed.getTime())) {
+                const year = parsed.getFullYear();
+                const month = String(parsed.getMonth() + 1).padStart(2, '0');
+                const day = String(parsed.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+            const prefixMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+            if (prefixMatch) {
+                return prefixMatch[1];
+            }
+        }
+
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    private parseOptionalNumber(val: unknown): number | null {
+        if (val === undefined || val === null || val === '') return null;
+        const parsed = Number(val);
+        return Number.isFinite(parsed) ? parsed : null;
+    }
+
     private normalizeAttendanceRecord(raw: any): AttendanceRecord {
         let parsedDeviceInfo: any = null;
         const rawDeviceInfo = raw?.deviceInfo ?? raw?.device_info ?? null;
@@ -347,36 +390,55 @@ export class AttendanceService {
             parsedDeviceInfo = rawDeviceInfo;
         }
 
+        const employeeId = Number(raw?.employeeId ?? raw?.employee_id ?? raw?.employee?.id ?? 0);
+        const storedUser = this.authService.getStoredUser();
+        const storedEmployeeId = Number(storedUser?.employeeId ?? storedUser?.id ?? 0);
+        const selfFallback = !raw?.employee && employeeId > 0 && employeeId === storedEmployeeId ? storedUser : null;
+
         const employeeName = String(
             raw?.employeeName ??
             raw?.employee_name ??
             raw?.employee?.name ??
-            `${raw?.employee?.firstName ?? raw?.employee?.first_name ?? ''} ${raw?.employee?.lastName ?? raw?.employee?.last_name ?? ''}`
+            raw?.employee?.fullName ??
+            `${raw?.employee?.firstName ?? raw?.employee?.first_name ?? selfFallback?.firstName ?? ''} ${raw?.employee?.lastName ?? raw?.employee?.last_name ?? selfFallback?.lastName ?? ''}`
         ).trim();
         const [firstName, ...rest] = employeeName ? employeeName.split(' ') : ['Employee'];
         const lastName =
             rest.join(' ') ||
-            String(raw?.employeeCode ?? raw?.employee_code ?? raw?.employee?.employeeCode ?? raw?.employee?.employee_code ?? '').trim() ||
+            String(
+                raw?.employeeCode ??
+                raw?.employee_code ??
+                raw?.employee?.employeeCode ??
+                raw?.employee?.employee_code ??
+                selfFallback?.employeeCode ??
+                ''
+            ).trim() ||
             '';
         const employeeDepartment = String(
-            raw?.department ??
-            raw?.employee?.department ??
+            (typeof raw?.department === 'object' ? raw?.department?.departmentName ?? raw?.department?.name : raw?.department) ??
+            raw?.employee?.department?.departmentName ??
+            raw?.employee?.department?.name ??
+            (typeof raw?.employee?.department === 'string' ? raw?.employee?.department : '') ??
             raw?.employee?.departmentName ??
             raw?.employee?.department_name ??
+            selfFallback?.department?.name ??
             ''
         ).trim();
 
+        const rawDate = raw?.date ?? raw?.attendanceDate ?? raw?.attendance_date;
+
         return {
             id: Number(raw?.id ?? Date.now()),
-            employee_id: Number(raw?.employeeId ?? raw?.employee_id ?? raw?.employee?.id ?? 0),
+            employee_id: employeeId,
             employee_code: String(
                 raw?.employeeCode ??
                 raw?.employee_code ??
                 raw?.employee?.employeeCode ??
                 raw?.employee?.employee_code ??
+                selfFallback?.employeeCode ??
                 ''
             ).trim() || undefined,
-            date: String(raw?.date ?? raw?.attendance_date ?? new Date().toISOString().slice(0, 10)),
+            date: this.extractIsoDateOnly(rawDate),
             check_in: raw?.checkInTime ?? raw?.check_in ?? raw?.checkIn ?? null,
             check_out: raw?.checkOutTime ?? raw?.check_out ?? raw?.checkOut ?? null,
             check_in_photo: this.normalizeAssetUrl(
@@ -401,8 +463,8 @@ export class AttendanceService {
                 raw?.out_photo ??
                 null
             ),
-            work_hours: raw?.workHours ?? raw?.work_hours ?? null,
-            net_work_hours: raw?.netWorkHours ?? raw?.net_work_hours ?? null,
+            work_hours: this.parseOptionalNumber(raw?.workHours ?? raw?.work_hours),
+            net_work_hours: this.parseOptionalNumber(raw?.netWorkHours ?? raw?.net_work_hours),
             total_break_min: Number(raw?.totalBreakMin ?? raw?.total_break_min ?? 0),
             status: raw?.status ?? 'present',
             selfie_url: this.normalizeAssetUrl(
@@ -428,25 +490,29 @@ export class AttendanceService {
                     ? (raw?.biometricRef ?? raw?.biometric_ref)
                     : null
             ),
-            is_late: Boolean(raw?.lateMinutes ?? raw?.isLate ?? raw?.status === 'late'),
-            is_half_day: Boolean(raw?.isHalfDay ?? raw?.status === 'half_day'),
-            shift_id: raw?.shiftId ?? raw?.shift_id,
-            shift_name: raw?.shiftName ?? raw?.shift_name,
+            is_late: Boolean(
+                raw?.isLate ??
+                raw?.is_late ??
+                (Number(raw?.lateMinutes ?? 0) > 0 || raw?.status === 'late')
+            ),
+            is_half_day: Boolean(raw?.isHalfDay ?? raw?.is_half_day ?? raw?.status === 'half_day'),
+            shift_id: raw?.shiftId ?? raw?.shift_id ?? raw?.shift?.id,
+            shift_name: raw?.shiftName ?? raw?.shift_name ?? raw?.shift?.shiftName ?? raw?.shift?.name,
             source: raw?.source ?? parsedDeviceInfo?.source ?? undefined,
             attendance_method: raw?.attendanceMethod ?? raw?.attendance_method ?? parsedDeviceInfo?.method ?? null,
             kiosk_name: raw?.kioskName ?? raw?.kiosk_name ?? parsedDeviceInfo?.kioskName ?? null,
             device_info: typeof rawDeviceInfo === 'string' ? rawDeviceInfo : rawDeviceInfo ? JSON.stringify(rawDeviceInfo) : null,
-            latitude: raw?.latitude,
-            longitude: raw?.longitude,
+            latitude: this.parseOptionalNumber(raw?.latitude ?? raw?.checkInLat ?? raw?.check_in_lat) ?? undefined,
+            longitude: this.parseOptionalNumber(raw?.longitude ?? raw?.checkInLng ?? raw?.check_in_lng) ?? undefined,
             location_address: raw?.locationAddress ?? raw?.location_address,
             notes: raw?.notes ?? undefined,
             created_at: raw?.createdAt ?? raw?.created_at,
             updated_at: raw?.updatedAt ?? raw?.updated_at,
             employee: {
-                id: Number(raw?.employeeId ?? raw?.employee_id ?? raw?.employee?.id ?? 0),
-                firstName: (raw?.employee?.firstName ?? raw?.employee?.first_name ?? firstName) || 'Employee',
-                lastName: raw?.employee?.lastName ?? raw?.employee?.last_name ?? lastName,
-                email: raw?.email ?? raw?.employee?.email ?? '',
+                id: employeeId,
+                firstName: (raw?.employee?.firstName ?? raw?.employee?.first_name ?? selfFallback?.firstName ?? firstName) || 'Employee',
+                lastName: raw?.employee?.lastName ?? raw?.employee?.last_name ?? selfFallback?.lastName ?? lastName,
+                email: raw?.email ?? raw?.employee?.email ?? selfFallback?.email ?? '',
                 avatar: this.normalizeAssetUrl(
                     raw?.avatar ??
                     raw?.photo ??
@@ -456,6 +522,7 @@ export class AttendanceService {
                     raw?.employee?.photo ??
                     raw?.employee?.profileImage ??
                     raw?.employee?.profile_image ??
+                    selfFallback?.avatar ??
                     null
                 ) ?? undefined,
                 department: employeeDepartment || undefined,
@@ -944,10 +1011,7 @@ export class AttendanceService {
         this.shiftsCache$ = this.http.get<any>(`${this.apiUrl}/attendance/shifts`).pipe(
             map((res) => {
                 const shifts = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-                const normalized = shifts.map((shift: any) => this.normalizeShift(shift));
-                const merged = new Map<number, AttendanceShift>();
-                [...normalized, ...localShifts].forEach((shift) => merged.set(shift.id, shift));
-                return Array.from(merged.values());
+                return shifts.map((shift: any) => this.normalizeShift(shift));
             }),
             catchError(() => of(localShifts)),
             shareReplay(1)
@@ -956,18 +1020,11 @@ export class AttendanceService {
     }
 
     createShift(data: Partial<AttendanceShift>): Observable<AttendanceShift> {
-        const fallbackShift = this.normalizeShift({ id: Date.now(), ...data });
         return this.http.post<any>(`${this.apiUrl}/attendance/shifts`, data).pipe(
             map((res) => this.normalizeShift(res?.data || res)),
             map((shift) => {
                 this.clearShiftsCache();
                 return shift;
-            }),
-            catchError(() => {
-                const nextShifts = [fallbackShift, ...this.getLocalShifts()];
-                this.saveLocalState(this.localShiftKey, nextShifts);
-                this.clearShiftsCache();
-                return of(fallbackShift);
             })
         );
     }
@@ -978,15 +1035,6 @@ export class AttendanceService {
             map((shift) => {
                 this.clearShiftsCache();
                 return shift;
-            }),
-            catchError(() => {
-                const nextShifts = this.getLocalShifts().map((shift) => shift.id === id
-                    ? this.normalizeShift({ ...shift, ...data })
-                    : shift);
-                this.saveLocalState(this.localShiftKey, nextShifts);
-                const updatedShift = nextShifts.find((shift) => shift.id === id) ?? this.normalizeShift({ id, ...data });
-                this.clearShiftsCache();
-                return of(updatedShift);
             })
         );
     }
@@ -996,12 +1044,6 @@ export class AttendanceService {
             map((res) => {
                 this.clearShiftsCache();
                 return res;
-            }),
-            catchError(() => {
-                const nextShifts = this.getLocalShifts().filter((shift) => shift.id !== id);
-                this.saveLocalState(this.localShiftKey, nextShifts);
-                this.clearShiftsCache();
-                return of({ success: true });
             })
         );
     }

@@ -34,7 +34,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                 if (!isAuthEndpoint && !isRedirecting) {
                     isRedirecting = true;
                     authService.clearAuthStorage();
-                    router.navigate(['/login']).finally(() => {
+                    router.navigate(['/auth/login']).finally(() => {
                         setTimeout(() => {
                             isRedirecting = false;
                         }, 1000);

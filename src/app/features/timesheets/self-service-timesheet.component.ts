@@ -221,7 +221,7 @@ export class SelfServiceTimesheetComponent {
       const date = new Date(start);
       date.setDate(start.getDate() + index);
       const iso = this.toIso(date);
-      const dayEntries = this.entries().filter((entry) => entry.workDate === iso);
+      const dayEntries = this.entries().filter((entry) => String(entry.workDate || '').slice(0, 10) === iso);
       return {
         date: iso,
         label: date.toLocaleDateString('en-IN', { weekday: 'short' }),
@@ -278,17 +278,23 @@ export class SelfServiceTimesheetComponent {
   }
 
   private isCurrentWeek(value: string): boolean {
-    const date = new Date(value);
+    const iso = String(value || '').slice(0, 10);
+    const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return false;
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
     const start = this.startOfWeek(new Date());
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
+    end.setHours(23, 59, 59, 999);
     return date >= start && date <= end;
   }
 
   private startOfWeek(value: Date): Date {
     const date = new Date(value);
+    date.setHours(0, 0, 0, 0);
     const diff = date.getDate() - date.getDay() + (date.getDay() === 0 ? -6 : 1);
-    return new Date(date.setDate(diff));
+    date.setDate(diff);
+    return date;
   }
 
   private toIso(date: Date): string {
