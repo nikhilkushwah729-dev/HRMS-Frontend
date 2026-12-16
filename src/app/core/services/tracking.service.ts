@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, Subscription, catchError, from, interval, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AttendanceService, AttendanceRecord } from './attendance.service';
+import { GeofenceMapService } from '../../features/settings/attendance/geo-fence/geofence-map.service';
 
 export interface GeofenceMatchInfo {
     zoneId: number;
@@ -59,6 +60,7 @@ export interface TeamTrackingEntry {
 export class TrackingService {
     private http = inject(HttpClient);
     private attendanceService = inject(AttendanceService);
+    private geofenceMap = inject(GeofenceMapService);
     private liveSub: Subscription | null = null;
 
     private get apiUrl(): string {
@@ -164,8 +166,22 @@ export class TrackingService {
      */
     shareCurrentLocation(address?: string, source = 'gps'): Observable<LocationRecord> {
         return from(this.captureBrowserCoordinates()).pipe(
-            switchMap((coords) =>
-                this.updateLocation(coords.latitude, coords.longitude, address, {
+            switchMap(async (coords) => {
+                let resolvedAddress = address?.trim() || '';
+                if (!resolvedAddress) {
+                    try {
+                        resolvedAddress = await Promise.race([
+                            this.geofenceMap.reverseGeocode(coords.latitude, coords.longitude),
+                            new Promise<string>((resolve) => setTimeout(() => resolve(''), 2500)),
+                        ]);
+                    } catch {
+                        resolvedAddress = '';
+                    }
+                }
+                return { coords, resolvedAddress };
+            }),
+            switchMap(({ coords, resolvedAddress }) =>
+                this.updateLocation(coords.latitude, coords.longitude, resolvedAddress || undefined, {
                     accuracy: coords.accuracy,
                     speed: coords.speed,
                     source,

@@ -22,6 +22,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { GeofenceMapService } from '../../settings/attendance/geo-fence/geofence-map.service';
 
 type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
+type TrackingViewMode = 'both' | 'cards' | 'map';
 
 @Component({
   selector: 'app-employee-tracking',
@@ -50,8 +51,8 @@ type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
       <!-- Top Header & Controls -->
       <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
-          <div class="flex items-center gap-2.5">
-            <h2 class="text-base font-bold text-slate-900">Employee Live GPS & Route Tracking</h2>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-base font-bold text-slate-900">Employee Live GPS &amp; Location Cards</h2>
             <span
               class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
               [class]="liveTrackingActive() ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'"
@@ -64,11 +65,39 @@ type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
             </span>
           </div>
           <p class="text-xs text-slate-500 mt-0.5">
-            Real-time OpenStreetMap team locations, geofence compliance, and daily movement routes
+            Live employee location cards with resolved street addresses, OpenStreetMap pins, geofence status, and route history
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <!-- View Mode Switch -->
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+            <button
+              type="button"
+              (click)="setViewMode('both')"
+              class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
+              [class]="viewMode() === 'both' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+            >
+              Map + Cards
+            </button>
+            <button
+              type="button"
+              (click)="setViewMode('cards')"
+              class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
+              [class]="viewMode() === 'cards' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+            >
+              Location Cards
+            </button>
+            <button
+              type="button"
+              (click)="setViewMode('map')"
+              class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
+              [class]="viewMode() === 'map' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+            >
+              Map Only
+            </button>
+          </div>
+
           <input
             type="date"
             [ngModel]="selectedDate()"
@@ -88,6 +117,7 @@ type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
 
           <button
             type="button"
+            *ngIf="viewMode() !== 'cards'"
             (click)="fitMapToTeam()"
             class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
           >
@@ -147,17 +177,17 @@ type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
         </div>
       </div>
 
-      <!-- Main Workspace -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <!-- Left Sidebar: Team List -->
-        <div class="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200 rounded-lg shadow-sm flex flex-col overflow-hidden h-[560px]">
+      <!-- Map + Sidebar Split Workspace (kept mounted when hidden so Leaflet state stays intact) -->
+      <div [class.hidden]="viewMode() === 'cards'" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <!-- Left Sidebar: Compact Location Cards -->
+        <div class="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200 rounded-lg shadow-sm flex flex-col overflow-hidden h-[590px]">
           <div class="p-3 border-b border-slate-100 bg-slate-50/70 space-y-2.5">
             <div class="relative">
               <input
                 type="text"
                 [ngModel]="searchQuery()"
                 (ngModelChange)="searchQuery.set($event)"
-                placeholder="Search name, dept, code..."
+                placeholder="Search name, dept, address..."
                 class="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
               />
               <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -183,50 +213,67 @@ type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
             <div
               *ngFor="let emp of filteredTeam()"
               (click)="selectEmployee(emp)"
-              class="p-3 cursor-pointer hover:bg-slate-50 transition-colors flex items-start gap-3"
+              class="p-3 cursor-pointer hover:bg-slate-50 transition-colors space-y-2"
               [class.bg-indigo-50]="selectedEmployee()?.employeeId === emp.employeeId"
               [class.border-l-4]="selectedEmployee()?.employeeId === emp.employeeId"
               [class.border-indigo-600]="selectedEmployee()?.employeeId === emp.employeeId"
             >
-              <div class="relative shrink-0 mt-0.5">
-                <div class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 uppercase overflow-hidden">
-                  <img *ngIf="emp.avatar" [src]="emp.avatar" alt="" class="w-full h-full object-cover" />
-                  <span *ngIf="!emp.avatar">{{ getInitials(emp) }}</span>
+              <div class="flex items-start gap-2.5">
+                <div class="relative shrink-0 mt-0.5">
+                  <div class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 uppercase overflow-hidden">
+                    <img *ngIf="emp.avatar" [src]="emp.avatar" alt="" class="w-full h-full object-cover" />
+                    <span *ngIf="!emp.avatar">{{ getInitials(emp) }}</span>
+                  </div>
+                  <span
+                    class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white"
+                    [ngClass]="statusDotClass(emp.status)"
+                  ></span>
                 </div>
-                <span
-                  class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white"
-                  [ngClass]="statusDotClass(emp.status)"
-                ></span>
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-bold text-slate-900 truncate">{{ emp.fullName }}</p>
+                    <span
+                      class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
+                      [ngClass]="statusBadgeClass(emp.status)"
+                    >
+                      {{ statusLabel(emp.status) }}
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 truncate mt-0.5">
+                    {{ emp.department || emp.designation || emp.employeeCode || 'Team Member' }}
+                  </p>
+                </div>
               </div>
 
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2">
-                  <p class="text-xs font-bold text-slate-900 truncate">{{ emp.fullName }}</p>
-                  <span
-                    class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
-                    [ngClass]="statusBadgeClass(emp.status)"
-                  >
-                    {{ statusLabel(emp.status) }}
+              <!-- Location Pill on Sidebar Card -->
+              <div
+                class="rounded-md px-2.5 py-2 border text-[11px]"
+                [class]="hasCoordinates(emp) ? 'bg-slate-50/90 border-slate-200/80' : 'bg-slate-50/40 border-dashed border-slate-200'"
+              >
+                <div class="flex items-start gap-1.5">
+                  <svg class="w-3.5 h-3.5 shrink-0 mt-0.5" [class]="hasCoordinates(emp) ? 'text-indigo-600' : 'text-slate-400'" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <div class="min-w-0 flex-1">
+                    <p *ngIf="hasCoordinates(emp); else sidebarNoGps" class="font-medium text-slate-800 line-clamp-2 leading-snug">
+                      {{ getDisplayAddress(emp) }}
+                    </p>
+                    <ng-template #sidebarNoGps>
+                      <p class="text-slate-400 italic">No GPS location recorded</p>
+                    </ng-template>
+                  </div>
+                </div>
+
+                <div *ngIf="hasCoordinates(emp)" class="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                  <span class="font-mono text-slate-500">{{ formatCoords(emp.latitude!, emp.longitude!) }}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">
+                    {{ locationSourceLabel(emp.locationSource) }}
                   </span>
                 </div>
 
-                <p class="text-[11px] text-slate-500 truncate mt-0.5">
-                  {{ emp.department || emp.designation || emp.employeeCode || 'Team Member' }}
-                </p>
-
-                <div class="flex items-center justify-between gap-2 mt-1.5 text-[10px]">
-                  <span *ngIf="hasCoordinates(emp)" class="text-indigo-600 font-medium truncate">
-                    {{ emp.address || formatCoords(emp.latitude!, emp.longitude!) }}
-                  </span>
-                  <span *ngIf="!hasCoordinates(emp)" class="text-slate-400 italic">
-                    No GPS coordinates
-                  </span>
-                  <span *ngIf="emp.lastPingAt" class="text-slate-400 shrink-0">
-                    {{ formatTime(emp.lastPingAt) }}
-                  </span>
-                </div>
-
-                <div *ngIf="emp.geofence" class="mt-1">
+                <div *ngIf="emp.geofence" class="mt-1.5">
                   <span
                     class="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium"
                     [class]="emp.geofence.insideGeofence ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
@@ -244,47 +291,80 @@ type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
           </div>
         </div>
 
-        <!-- Right Area: Real Leaflet Map + Selected Employee Telemetry -->
+        <!-- Right Area: Selected Employee Location Card + Real Leaflet Map + Route Timeline -->
         <div class="lg:col-span-8 xl:col-span-9 flex flex-col gap-4">
           <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden flex flex-col">
-            <!-- Selected Banner -->
-            <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
-              <div *ngIf="selectedEmployee() as emp; else mapOverviewBanner" class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold uppercase shrink-0">
-                  {{ getInitials(emp) }}
-                </div>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-bold text-slate-900 truncate">{{ emp.fullName }}</h3>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold" [ngClass]="statusBadgeClass(emp.status)">
-                      {{ statusLabel(emp.status) }}
-                    </span>
+            <!-- Selected Employee Location Banner Card -->
+            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/50 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div *ngIf="selectedEmployee() as emp; else mapOverviewBanner" class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold uppercase shrink-0">
+                    {{ getInitials(emp) }}
                   </div>
-                  <p class="text-[11px] text-slate-500 truncate">
-                    Check-In: {{ emp.checkIn ? formatTime(emp.checkIn) : '—' }}
-                    <span class="mx-1.5">•</span>
-                    Check-Out: {{ emp.checkOut ? formatTime(emp.checkOut) : 'Active' }}
-                    <span class="mx-1.5">•</span>
-                    Route Points: {{ routeHistory().length }}
-                  </p>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="text-sm font-bold text-slate-900 truncate">{{ emp.fullName }}</h3>
+                      <span class="px-2 py-0.5 rounded text-[10px] font-semibold" [ngClass]="statusBadgeClass(emp.status)">
+                        {{ statusLabel(emp.status) }}
+                      </span>
+                      <span *ngIf="emp.geofence" class="px-2 py-0.5 rounded text-[10px] font-semibold" [class]="emp.geofence.insideGeofence ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">
+                        {{ emp.geofence.insideGeofence ? 'Inside' : 'Outside' }} {{ emp.geofence.zoneName }} ({{ formatDistance(emp.geofence.distanceMeters) }})
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 mt-0.5 truncate">
+                      <span class="font-semibold text-indigo-700">Location:</span>
+                      {{ hasCoordinates(emp) ? getDisplayAddress(emp) : 'Not recorded yet' }}
+                    </p>
+                  </div>
+                </div>
+                <ng-template #mapOverviewBanner>
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">Organization Live Map</h3>
+                    <p class="text-[11px] text-slate-500">Select any employee card to inspect their live location and daily route trail.</p>
+                  </div>
+                </ng-template>
+
+                <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                  <a
+                    *ngIf="selectedEmployee() && hasCoordinates(selectedEmployee()!)"
+                    [href]="googleMapsUrl(selectedEmployee()!.latitude!, selectedEmployee()!.longitude!)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="px-2.5 py-1 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100 transition-colors"
+                  >
+                    Open in Google Maps &#8599;
+                  </a>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Working</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Break</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span> Clocked Out</span>
                 </div>
               </div>
-              <ng-template #mapOverviewBanner>
-                <div>
-                  <h3 class="text-sm font-bold text-slate-900">Organization Live Map</h3>
-                  <p class="text-[11px] text-slate-500">Select any employee from the directory or click a marker to inspect their route trail.</p>
-                </div>
-              </ng-template>
 
-              <div class="flex items-center gap-3 text-[11px] text-slate-600">
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Working</span>
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Break</span>
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span> Clocked Out</span>
+              <!-- Quick Telemetry Row for Selected Employee -->
+              <div *ngIf="selectedEmployee() as emp" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+                <div class="bg-white border border-slate-200/80 rounded px-2.5 py-1.5">
+                  <span class="text-slate-400 block text-[10px]">Coordinates</span>
+                  <span class="font-mono font-semibold text-slate-800">{{ hasCoordinates(emp) ? formatCoords(emp.latitude!, emp.longitude!) : '—' }}</span>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded px-2.5 py-1.5">
+                  <span class="text-slate-400 block text-[10px]">Location Source</span>
+                  <span class="font-semibold text-slate-800">{{ locationSourceLabel(emp.locationSource) }}</span>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded px-2.5 py-1.5">
+                  <span class="text-slate-400 block text-[10px]">Check-In / Out</span>
+                  <span class="font-semibold text-slate-800">
+                    {{ emp.checkIn ? formatTime(emp.checkIn) : '—' }} / {{ emp.checkOut ? formatTime(emp.checkOut) : 'Active' }}
+                  </span>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded px-2.5 py-1.5">
+                  <span class="text-slate-400 block text-[10px]">Last Update</span>
+                  <span class="font-semibold text-slate-800">{{ emp.lastPingAt ? formatTime(emp.lastPingAt) : '—' }}</span>
+                </div>
               </div>
             </div>
 
             <!-- Interactive Map Container -->
-            <div class="relative w-full h-[380px] bg-slate-100">
+            <div class="relative w-full h-[360px] bg-slate-100">
               <div #mapContainer class="tracking-map-host w-full h-full z-0"></div>
 
               <div
@@ -293,7 +373,7 @@ type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
               >
                 <p class="font-semibold text-amber-800">No GPS coordinates recorded for {{ selectedEmployee()?.fullName }}</p>
                 <p class="text-[11px] text-slate-500 mt-0.5">
-                  Coordinates appear automatically on check-in/check-out with location enabled, or when the employee clicks "Share My GPS".
+                  Location appears automatically when the employee checks in/out or clicks "Share My GPS".
                 </p>
               </div>
             </div>
@@ -334,11 +414,161 @@ type StatusFilter = 'all' | 'working' | 'on_break' | 'clocked_out' | 'offline';
 
             <ng-template #emptyHistory>
               <div class="px-4 py-4 text-center text-xs text-slate-400">
-                {{ selectedEmployee() ? 'No route waypoints found for this employee on ' + selectedDate() + '.' : 'Select an employee to inspect their GPS waypoints.' }}
+                {{ selectedEmployee() ? 'No route waypoints found for this employee on ' + selectedDate() + '.' : 'Select an employee card to inspect their GPS waypoints.' }}
               </div>
             </ng-template>
           </div>
         </div>
+      </div>
+
+      <!-- Employee Location Cards Grid (Shown in 'Map + Cards' and 'Location Cards' modes) -->
+      <div *ngIf="viewMode() !== 'map'" class="space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Employee Location Cards ({{ filteredTeam().length }})</h3>
+            <p class="text-xs text-slate-500">Each card shows the employee's live or check-in location, geofence status, and map link.</p>
+          </div>
+
+          <div *ngIf="viewMode() === 'cards'" class="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              placeholder="Search name, dept, address..."
+              class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
+            />
+            <div class="flex flex-wrap gap-1">
+              <button
+                *ngFor="let tab of statusTabs"
+                type="button"
+                (click)="statusFilter.set(tab.key)"
+                class="px-2 py-1 rounded text-[11px] font-semibold transition-colors"
+                [class]="statusFilter() === tab.key ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="filteredTeam().length > 0; else noCardsMatch" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div
+            *ngFor="let emp of filteredTeam()"
+            (click)="selectEmployee(emp)"
+            class="bg-white border rounded-xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+            [class]="selectedEmployee()?.employeeId === emp.employeeId ? 'border-indigo-500 ring-2 ring-indigo-500/15' : 'border-slate-200'"
+          >
+            <!-- Card Top: Employee Identity -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="relative shrink-0">
+                  <div class="w-11 h-11 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-700 uppercase overflow-hidden">
+                    <img *ngIf="emp.avatar" [src]="emp.avatar" alt="" class="w-full h-full object-cover" />
+                    <span *ngIf="!emp.avatar">{{ getInitials(emp) }}</span>
+                  </div>
+                  <span
+                    class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white"
+                    [ngClass]="statusDotClass(emp.status)"
+                  ></span>
+                </div>
+                <div class="min-w-0">
+                  <h4 class="text-sm font-bold text-slate-900 truncate">{{ emp.fullName }}</h4>
+                  <p class="text-xs text-slate-500 truncate">
+                    {{ emp.designation || emp.department || emp.employeeCode || 'Team Member' }}
+                    <span *ngIf="emp.department && emp.designation"> • {{ emp.department }}</span>
+                  </p>
+                </div>
+              </div>
+
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0" [ngClass]="statusBadgeClass(emp.status)">
+                {{ statusLabel(emp.status) }}
+              </span>
+            </div>
+
+            <!-- Card Middle: Prominent Location Box -->
+            <div
+              class="rounded-lg p-3 border"
+              [class]="hasCoordinates(emp) ? 'bg-indigo-50/40 border-indigo-100' : 'bg-slate-50 border-dashed border-slate-200'"
+            >
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5 text-indigo-600" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  Current Location
+                </span>
+                <span
+                  *ngIf="hasCoordinates(emp)"
+                  class="px-1.5 py-0.5 rounded bg-white border border-indigo-100 text-[10px] font-semibold text-indigo-700"
+                >
+                  {{ locationSourceLabel(emp.locationSource) }}
+                </span>
+              </div>
+
+              <p *ngIf="hasCoordinates(emp); else cardNoLocation" class="text-xs font-semibold text-slate-900 leading-relaxed break-words">
+                {{ getDisplayAddress(emp) }}
+              </p>
+              <ng-template #cardNoLocation>
+                <p class="text-xs text-slate-400 italic">Location not captured yet for {{ selectedDate() }}</p>
+              </ng-template>
+
+              <div *ngIf="hasCoordinates(emp)" class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span class="font-mono text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200/80">
+                  {{ formatCoords(emp.latitude!, emp.longitude!) }}
+                </span>
+                <span *ngIf="emp.accuracy" class="text-slate-500">±{{ emp.accuracy }}m</span>
+              </div>
+
+              <div *ngIf="emp.geofence" class="mt-2">
+                <span
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold"
+                  [class]="emp.geofence.insideGeofence ? 'bg-emerald-100/70 text-emerald-800' : 'bg-amber-100/70 text-amber-800'"
+                >
+                  {{ emp.geofence.insideGeofence ? 'Inside Zone:' : 'Outside Zone:' }} {{ emp.geofence.zoneName }} ({{ formatDistance(emp.geofence.distanceMeters) }})
+                </span>
+              </div>
+            </div>
+
+            <!-- Card Footer: Timings & Map Actions -->
+            <div class="pt-1 flex items-center justify-between gap-2 border-t border-slate-100 text-[11px] text-slate-600">
+              <div class="truncate">
+                <span>In: <strong class="text-slate-800">{{ emp.checkIn ? formatTime(emp.checkIn) : '—' }}</strong></span>
+                <span class="mx-1.5">•</span>
+                <span>Out: <strong class="text-slate-800">{{ emp.checkOut ? formatTime(emp.checkOut) : 'Active' }}</strong></span>
+                <span *ngIf="emp.lastPingAt" class="ml-1.5 text-slate-400">({{ formatTime(emp.lastPingAt) }})</span>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  *ngIf="hasCoordinates(emp)"
+                  (click)="$event.stopPropagation(); locateOnMap(emp)"
+                  class="px-2 py-1 rounded bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors"
+                >
+                  Map
+                </button>
+                <a
+                  *ngIf="hasCoordinates(emp)"
+                  [href]="googleMapsUrl(emp.latitude!, emp.longitude!)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  (click)="$event.stopPropagation()"
+                  class="px-2 py-1 rounded border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 transition-colors"
+                >
+                  Google &#8599;
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <ng-template #noCardsMatch>
+          <div class="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-400">
+            <p class="text-sm font-semibold text-slate-600">No employee location cards match your filter</p>
+            <p class="text-xs mt-1">Try switching status to "All" or clearing the search box.</p>
+          </div>
+        </ng-template>
       </div>
     </div>
   `,
@@ -365,7 +595,9 @@ export class EmployeeTrackingComponent implements OnInit, AfterViewInit, OnDestr
   zones = signal<GeoFenceZone[]>([]);
   selectedEmployee = signal<TeamTrackingEntry | null>(null);
   routeHistory = signal<LocationRecord[]>([]);
+  resolvedAddresses = signal<Record<number, string>>({});
 
+  viewMode = signal<TrackingViewMode>('both');
   searchQuery = signal<string>('');
   statusFilter = signal<StatusFilter>('all');
   selectedDate = signal<string>(this.todayIso);
@@ -378,13 +610,15 @@ export class EmployeeTrackingComponent implements OnInit, AfterViewInit, OnDestr
   filteredTeam = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
     const filter = this.statusFilter();
+    const addressMap = this.resolvedAddresses();
 
     return this.team().filter((emp) => {
       if (filter !== 'all' && emp.status !== filter) {
         return false;
       }
       if (!query) return true;
-      const haystack = `${emp.fullName} ${emp.employeeCode || ''} ${emp.department || ''} ${emp.designation || ''} ${emp.email || ''} ${emp.address || ''}`.toLowerCase();
+      const resolved = addressMap[emp.employeeId] || '';
+      const haystack = `${emp.fullName} ${emp.employeeCode || ''} ${emp.department || ''} ${emp.designation || ''} ${emp.email || ''} ${emp.address || ''} ${resolved}`.toLowerCase();
       return haystack.includes(query);
     });
   });
@@ -399,6 +633,8 @@ export class EmployeeTrackingComponent implements OnInit, AfterViewInit, OnDestr
   private markerLayer: any = null;
   private routeLayer: any = null;
   private refreshSub: Subscription | null = null;
+  private addressCache = new Map<string, string>();
+  private resolvingKeys = new Set<string>();
   private destroyed = false;
 
   ngOnInit(): void {
@@ -430,6 +666,32 @@ export class EmployeeTrackingComponent implements OnInit, AfterViewInit, OnDestr
       }
       this.map = null;
     }
+  }
+
+  setViewMode(mode: TrackingViewMode): void {
+    this.viewMode.set(mode);
+    if (mode !== 'cards') {
+      setTimeout(() => {
+        if (!this.map) {
+          void this.initMap();
+        } else {
+          this.map.invalidateSize();
+          this.fitMapToTeam();
+        }
+      }, 80);
+    }
+  }
+
+  locateOnMap(emp: TeamTrackingEntry): void {
+    if (this.viewMode() === 'cards') {
+      this.viewMode.set('both');
+      setTimeout(() => {
+        this.map?.invalidateSize();
+        this.selectEmployee(emp);
+      }, 100);
+      return;
+    }
+    this.selectEmployee(emp);
   }
 
   private async initMap(): Promise<void> {
@@ -504,6 +766,7 @@ export class EmployeeTrackingComponent implements OnInit, AfterViewInit, OnDestr
       next: (entries) => {
         this.team.set(entries);
         this.loading.set(false);
+        void this.resolveMissingAddresses(entries);
 
         const prevSelected = this.selectedEmployee();
         if (prevSelected) {
@@ -527,6 +790,82 @@ export class EmployeeTrackingComponent implements OnInit, AfterViewInit, OnDestr
         this.toast.error('Failed to load employee tracking data.');
       },
     });
+  }
+
+  private async resolveMissingAddresses(entries: TeamTrackingEntry[]): Promise<void> {
+    let lookups = 0;
+
+    for (const emp of entries) {
+      if (this.destroyed || !this.hasCoordinates(emp) || emp.address?.trim()) {
+        continue;
+      }
+
+      const key = `${emp.latitude!.toFixed(4)},${emp.longitude!.toFixed(4)}`;
+      const cached = this.addressCache.get(key);
+      if (cached) {
+        this.setResolvedAddress(emp.employeeId, cached);
+        continue;
+      }
+
+      if (this.resolvingKeys.has(key) || lookups >= 12) {
+        continue;
+      }
+
+      lookups++;
+      this.resolvingKeys.add(key);
+
+      try {
+        const address = await this.geofenceMap.reverseGeocode(emp.latitude!, emp.longitude!);
+        const trimmed = address.trim();
+        if (trimmed) {
+          this.addressCache.set(key, trimmed);
+          for (const candidate of this.team()) {
+            if (
+              this.hasCoordinates(candidate) &&
+              `${candidate.latitude!.toFixed(4)},${candidate.longitude!.toFixed(4)}` === key
+            ) {
+              this.setResolvedAddress(candidate.employeeId, trimmed);
+            }
+          }
+        }
+      } catch {
+        // Silently keep formatted coordinates when reverse geocoding is rate-limited or offline
+      } finally {
+        this.resolvingKeys.delete(key);
+      }
+    }
+  }
+
+  private setResolvedAddress(employeeId: number, address: string): void {
+    this.resolvedAddresses.update((current) => ({
+      ...current,
+      [employeeId]: address,
+    }));
+  }
+
+  getDisplayAddress(emp: TeamTrackingEntry | null): string {
+    if (!emp || !this.hasCoordinates(emp)) return 'No GPS location recorded';
+    if (emp.address?.trim()) return emp.address.trim();
+    const cached = this.resolvedAddresses()[emp.employeeId];
+    if (cached) return cached;
+    return `GPS ${this.formatCoords(emp.latitude!, emp.longitude!)}`;
+  }
+
+  locationSourceLabel(source?: TeamTrackingEntry['locationSource']): string {
+    switch (source) {
+      case 'live_gps':
+        return 'Live GPS';
+      case 'check_out':
+        return 'Check-Out';
+      case 'check_in':
+        return 'Check-In';
+      default:
+        return 'GPS';
+    }
+  }
+
+  googleMapsUrl(lat: number, lng: number): string {
+    return `https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}`;
   }
 
   selectEmployee(emp: TeamTrackingEntry): void {
@@ -667,6 +1006,7 @@ export class EmployeeTrackingComponent implements OnInit, AfterViewInit, OnDestr
 
       const isSelected = emp.employeeId === selectedId;
       const color = this.statusHexColor(emp.status);
+      const displayAddress = this.getDisplayAddress(emp);
 
       const marker = this.L.circleMarker([emp.latitude!, emp.longitude!], {
         radius: isSelected ? 11 : 8,
@@ -677,10 +1017,10 @@ export class EmployeeTrackingComponent implements OnInit, AfterViewInit, OnDestr
       });
 
       const popupLines = [
-        `<div style="min-width:160px;font-family:sans-serif">`,
+        `<div style="min-width:170px;font-family:sans-serif">`,
         `<div style="font-weight:700;font-size:13px;color:#0f172a">${this.escapeHtml(emp.fullName)}</div>`,
         `<div style="font-size:11px;color:#475569;margin-top:2px">${this.escapeHtml(this.statusLabel(emp.status))}${emp.department ? ' • ' + this.escapeHtml(emp.department) : ''}</div>`,
-        emp.address ? `<div style="font-size:11px;color:#334155;margin-top:4px">${this.escapeHtml(emp.address)}</div>` : '',
+        `<div style="font-size:11px;color:#334155;margin-top:4px">${this.escapeHtml(displayAddress)}</div>`,
         emp.geofence ? `<div style="font-size:11px;margin-top:4px;color:${emp.geofence.insideGeofence ? '#047857' : '#b45309'}">${emp.geofence.insideGeofence ? 'Inside' : 'Outside'} ${this.escapeHtml(emp.geofence.zoneName)} (${this.formatDistance(emp.geofence.distanceMeters)})</div>` : '',
         emp.lastPingAt ? `<div style="font-size:10px;color:#64748b;margin-top:4px">Last update: ${this.formatTime(emp.lastPingAt)}</div>` : '',
         `</div>`,
