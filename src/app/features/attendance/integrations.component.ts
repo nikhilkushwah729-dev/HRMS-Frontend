@@ -349,6 +349,8 @@ interface IntegrationCard {
                       {{ record.date | date:'mediumDate' }}
                       <span class="px-1.5">•</span>
                       In {{ record.check_in ? (record.check_in | date:'shortTime') : '--:--' }}
+                      <span class="px-1.5">•</span>
+                      Out {{ record.check_out ? (record.check_out | date:'shortTime') : '--:--' }}
                     </p>
                   </div>
                   <span

@@ -9,7 +9,12 @@ import {
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AttendanceService, AttendanceRecord, AttendanceFilter } from '../../../core/services/attendance.service';
+import {
+  AttendanceService,
+  AttendanceRecord,
+  AttendanceFilter,
+  formatAttendanceTimeDisplay,
+} from '../../../core/services/attendance.service';
 import { UiSelectAdvancedComponent, SelectOption } from '../../../core/components/ui/ui-select-advanced.component';
 import { finalize } from 'rxjs';
 
@@ -78,8 +83,8 @@ export interface AttendanceMarkPhoto {
             <tr class="bg-slate-50 border-b border-slate-100">
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Employee</th>
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Date</th>
-              <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Check In</th>
-              <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Check Out</th>
+              <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Time In</th>
+              <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Time Out</th>
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Work Hours</th>
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Face Match</th>
@@ -153,14 +158,19 @@ export interface AttendanceMarkPhoto {
                   </td>
                   <td class="px-5 py-3.5 whitespace-nowrap">
                     <div class="flex flex-col">
-                      <span class="font-semibold text-slate-900">{{ record.check_in ? (record.check_in | date:'shortTime') : '--:--' }}</span>
+                      <span class="font-semibold text-slate-900">{{ formatPunchTime(record.check_in) }}</span>
                       @if (record.is_late) {
                         <span class="text-[9px] font-bold text-amber-600 uppercase tracking-tight">Late</span>
                       }
                     </div>
                   </td>
-                  <td class="px-5 py-3.5 font-semibold text-slate-900 whitespace-nowrap">
-                    {{ record.check_out ? (record.check_out | date:'shortTime') : '--:--' }}
+                  <td class="px-5 py-3.5 whitespace-nowrap">
+                    <div class="flex flex-col">
+                      <span class="font-semibold text-slate-900">{{ formatPunchTime(record.check_out) }}</span>
+                      @if (record.check_in && !record.check_out) {
+                        <span class="text-[9px] font-bold text-emerald-600 uppercase tracking-tight">Active</span>
+                      }
+                    </div>
                   </td>
                   <td class="px-5 py-3.5 font-bold text-indigo-600 whitespace-nowrap">
                     {{ formatHours(record.work_hours || 0) }}
@@ -405,8 +415,8 @@ export interface AttendanceMarkPhoto {
               }
             </div>
             <div class="flex items-center gap-4 text-[11px] font-semibold text-slate-600">
-              <span>In: {{ modal.record.check_in ? (modal.record.check_in | date:'shortTime') : '--:--' }}</span>
-              <span>Out: {{ modal.record.check_out ? (modal.record.check_out | date:'shortTime') : '--:--' }}</span>
+              <span>Time In: {{ formatPunchTime(modal.record.check_in) }}</span>
+              <span>Time Out: {{ formatPunchTime(modal.record.check_out) }}</span>
               <span>Work: {{ formatHours(modal.record.work_hours || 0) }}</span>
             </div>
           </div>
@@ -546,6 +556,10 @@ export class AttendanceDataTableComponent implements OnInit {
       case 'on_leave': return 'bg-sky-50 text-sky-700 border border-sky-200';
       default: return 'bg-slate-50 text-slate-600 border border-slate-200';
     }
+  }
+
+  formatPunchTime(value?: string | null): string {
+    return formatAttendanceTimeDisplay(value);
   }
 
   formatHours(hours: number): string {

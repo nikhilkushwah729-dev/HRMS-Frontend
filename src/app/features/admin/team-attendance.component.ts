@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   AttendanceService,
   AttendanceShift,
+  formatAttendanceTimeDisplay,
 } from '../../core/services/attendance.service';
 import {
   OrganizationService,
@@ -232,8 +233,8 @@ type AttendanceScope = 'self' | 'team' | 'organization' | 'monitoring';
                 <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Department</th>
                 <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Designation</th>
                 <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Shift</th>
-                <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Check In</th>
-                <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Check Out</th>
+                <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Time In</th>
+                <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Time Out</th>
                 <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Work Hours</th>
                 <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Mark Photo</th>
                 <th class="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Marked Via</th>
@@ -272,8 +273,8 @@ type AttendanceScope = 'self' | 'team' | 'organization' | 'monitoring';
                     <td class="px-4 py-3 text-sm text-slate-600">{{ record.department }}</td>
                     <td class="px-4 py-3 text-sm text-slate-600">{{ record.designation }}</td>
                     <td class="px-4 py-3 text-sm text-slate-600">{{ record.shiftName }}</td>
-                    <td class="px-4 py-3 text-sm font-semibold text-slate-700 whitespace-nowrap">{{ record.checkIn ? (record.checkIn | date: 'shortTime') : '--:--' }}</td>
-                    <td class="px-4 py-3 text-sm font-semibold text-slate-700 whitespace-nowrap">{{ record.checkOut ? (record.checkOut | date: 'shortTime') : '--:--' }}</td>
+                    <td class="px-4 py-3 text-sm font-semibold text-slate-700 whitespace-nowrap">{{ formatPunchTime(record.checkIn) }}</td>
+                    <td class="px-4 py-3 text-sm font-semibold text-slate-700 whitespace-nowrap">{{ formatPunchTime(record.checkOut) }}</td>
                     <td class="px-4 py-3 text-sm font-semibold text-slate-700 whitespace-nowrap">{{ formatHours(record.netWorkHours ?? record.workHours) }}</td>
                     <td class="px-4 py-3">
                       @let photos = getMarkPhotos(record);
@@ -450,12 +451,12 @@ type AttendanceScope = 'self' | 'team' | 'organization' | 'monitoring';
 
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 text-xs">
               <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Check In</p>
-                <p class="mt-1 text-sm font-black text-slate-900">{{ record.checkIn ? (record.checkIn | date: 'shortTime') : '--:--' }}</p>
+                <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Time In</p>
+                <p class="mt-1 text-sm font-black text-slate-900">{{ formatPunchTime(record.checkIn) }}</p>
               </div>
               <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Check Out</p>
-                <p class="mt-1 text-sm font-black text-slate-900">{{ record.checkOut ? (record.checkOut | date: 'shortTime') : '--:--' }}</p>
+                <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Time Out</p>
+                <p class="mt-1 text-sm font-black text-slate-900">{{ formatPunchTime(record.checkOut) }}</p>
               </div>
               <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
                 <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Work Hours</p>
@@ -835,8 +836,8 @@ export class TeamAttendanceComponent implements OnInit {
       designation: designationName,
       shiftName,
       date: normalizedDate,
-      checkIn: record?.check_in || null,
-      checkOut: record?.check_out || null,
+      checkIn: record?.check_in ?? record?.checkIn ?? record?.checkInTime ?? null,
+      checkOut: record?.check_out ?? record?.checkOut ?? record?.checkOutTime ?? null,
       workHours:
         typeof record?.work_hours === 'number'
           ? record.work_hours
@@ -1079,6 +1080,10 @@ export class TeamAttendanceComponent implements OnInit {
     const first = parts[0]?.[0] || '?';
     const second = parts[1]?.[0] || '';
     return `${first}${second}`.toUpperCase();
+  }
+
+  formatPunchTime(value?: string | null): string {
+    return formatAttendanceTimeDisplay(value);
   }
 
   formatHours(hours: number | undefined | null): string {

@@ -193,4 +193,18 @@ describe('AttendanceDataTableComponent (UI Rebuild Spec)', () => {
     expect(component.pageSize).toBe(25);
     expect(component.currentPage).toBe(1);
   });
+
+  it('should render both Time In and Time Out column headers and values', () => {
+    component.records.set(mockRecords);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const headers = Array.from(compiled.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    expect(headers).toContain('Time In');
+    expect(headers).toContain('Time Out');
+
+    const firstRowCells = Array.from(compiled.querySelectorAll('tbody tr:first-child td'));
+    expect(firstRowCells[2]?.textContent?.trim()).not.toBe('--:--');
+    expect(firstRowCells[3]?.textContent?.trim()).not.toBe('--:--');
+  });
 });

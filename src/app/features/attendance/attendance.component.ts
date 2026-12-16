@@ -536,15 +536,65 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
             </div>
 
             <div class="mt-4 space-y-3" *ngIf="manualRequests().length; else noManualRequests">
-              <div *ngFor="let request of manualRequests().slice(0, 4)" class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <div *ngFor="let request of manualRequests().slice(0, 6)" class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div class="min-w-0">
                     <p class="text-sm font-bold text-slate-900">{{ request.date | date:'mediumDate' }}</p>
+                    <p class="mt-0.5 text-[11px] font-medium text-slate-500" *ngIf="request.check_in">
+                      In: {{ request.check_in }} <span *ngIf="request.check_out">• Out: {{ request.check_out }}</span>
+                    </p>
                     <p class="mt-1 break-words text-xs text-slate-500">{{ request.reason || 'No reason added' }}</p>
+                    <p *ngIf="(request.status === 'rejected' || request.status === 'withdrawn') && request.rejection_reason" class="mt-1 text-[11px] text-slate-400">
+                      {{ request.rejection_reason }}
+                    </p>
                   </div>
-                  <span class="self-start rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.16em]" [ngClass]="request.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : request.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'">
-                    {{ request.status }}
-                  </span>
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <span
+                      class="rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.16em]"
+                      [ngClass]="
+                        request.status === 'approved'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : request.status === 'rejected'
+                            ? 'bg-rose-100 text-rose-700'
+                            : request.status === 'withdrawn'
+                              ? 'bg-slate-200 text-slate-700'
+                              : 'bg-amber-100 text-amber-800'
+                      "
+                    >
+                      {{ request.status === 'withdrawn' ? 'Withdrawn' : request.status }}
+                    </span>
+
+                    <ng-container *ngIf="request.status === 'pending' && request.id">
+                      <ng-container *ngIf="confirmWithdrawManualId() === request.id; else withdrawManualTrigger">
+                        <button
+                          type="button"
+                          (click)="confirmWithdrawManualRequest(request)"
+                          [disabled]="withdrawingManualId() === request.id"
+                          class="rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                        >
+                          {{ withdrawingManualId() === request.id ? 'Withdrawing...' : 'Confirm' }}
+                        </button>
+                        <button
+                          type="button"
+                          (click)="cancelWithdrawManualRequest()"
+                          [disabled]="withdrawingManualId() === request.id"
+                          class="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                        >
+                          Keep
+                        </button>
+                      </ng-container>
+                      <ng-template #withdrawManualTrigger>
+                        <button
+                          type="button"
+                          (click)="askWithdrawManualRequest(request.id)"
+                          [disabled]="withdrawingManualId() === request.id"
+                          class="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          Withdraw
+                        </button>
+                      </ng-template>
+                    </ng-container>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2007,6 +2057,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   breaks = signal<BreakRecord[]>([]);
   shifts = signal<any[]>([]);
   manualRequests = signal<any[]>([]);
+  withdrawingManualId = signal<number | null>(null);
+  confirmWithdrawManualId = signal<number | null>(null);
 
   // UI State
   currentView = signal<
@@ -4708,6 +4760,43 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         error: () => {
           this.toastService.error('Failed to submit request');
           this.submitting.set(false);
+        },
+      });
+  }
+
+  askWithdrawManualRequest(id: number) {
+    this.confirmWithdrawManualId.set(id);
+  }
+
+  cancelWithdrawManualRequest() {
+    this.confirmWithdrawManualId.set(null);
+  }
+
+  confirmWithdrawManualRequest(request: any) {
+    const id = Number(request?.id);
+    if (!id || request?.status !== 'pending' || this.withdrawingManualId() === id) {
+      return;
+    }
+
+    this.withdrawingManualId.set(id);
+    this.attendanceService
+      .withdrawManualAttendanceRequest(id, 'Withdrawn by employee')
+      .subscribe({
+        next: (updated) => {
+          this.manualRequests.update((list) =>
+            (list || []).map((item) =>
+              Number(item.id) === id ? { ...item, ...updated, status: 'withdrawn' } : item
+            )
+          );
+          this.withdrawingManualId.set(null);
+          this.confirmWithdrawManualId.set(null);
+          this.toastService.success('Manual attendance request withdrawn');
+        },
+        error: (err) => {
+          this.withdrawingManualId.set(null);
+          this.toastService.error(
+            err?.error?.message || 'Unable to withdraw attendance request'
+          );
         },
       });
   }

@@ -18,7 +18,7 @@ import {
   SelectOption,
 } from '../../core/components/ui/ui-select-advanced.component';
 
-type StatusFilter = '' | 'pending' | 'approved' | 'rejected';
+type StatusFilter = '' | 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
 interface StatusTabConfig {
   label: string;
@@ -666,9 +666,10 @@ interface StatusTabConfig {
                       >
                         {{ req.reason }}
                       </p>
-                      @if (req.status === 'rejected' && req.rejectionNote) {
+                      @if ((req.status === 'rejected' || req.status === 'withdrawn') && req.rejectionNote) {
                         <p
-                          class="mt-0.5 truncate text-xs text-rose-600"
+                          class="mt-0.5 truncate text-xs"
+                          [class]="req.status === 'withdrawn' ? 'text-slate-500' : 'text-rose-600'"
                           [title]="req.rejectionNote"
                         >
                           Note: {{ req.rejectionNote }}
@@ -684,6 +685,7 @@ interface StatusTabConfig {
                             'bg-amber-500': req.status === 'pending',
                             'bg-emerald-500': req.status === 'approved',
                             'bg-rose-500': req.status === 'rejected',
+                            'bg-slate-400': req.status === 'withdrawn',
                           }"
                         ></span>
                         {{ req.status | titlecase }}
@@ -700,6 +702,36 @@ interface StatusTabConfig {
                           >
                             AI Audit
                           </button>
+
+                          @if (canWithdraw(req)) {
+                            @if (confirmWithdrawId === req.id) {
+                              <button
+                                type="button"
+                                (click)="withdrawRequest(req)"
+                                [disabled]="processingId === req.id"
+                                class="rounded-md bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                              >
+                                {{ processingId === req.id ? 'Withdrawing...' : 'Confirm' }}
+                              </button>
+                              <button
+                                type="button"
+                                (click)="cancelWithdrawPrompt()"
+                                [disabled]="processingId === req.id"
+                                class="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                              >
+                                Keep
+                              </button>
+                            } @else {
+                              <button
+                                type="button"
+                                (click)="askWithdrawPrompt(req.id)"
+                                [disabled]="processingId === req.id"
+                                class="rounded-md border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                              >
+                                Withdraw
+                              </button>
+                            }
+                          }
 
                           @if (isAdmin) {
                             <button
@@ -725,7 +757,7 @@ interface StatusTabConfig {
                         </div>
                       } @else {
                         <span class="text-xs font-medium text-slate-400">
-                          Reviewed
+                          {{ req.status === 'withdrawn' ? 'Withdrawn' : 'Reviewed' }}
                         </span>
                       }
                     </td>
@@ -1149,6 +1181,12 @@ export class RegularizationComponent implements OnInit, OnDestroy {
 
   rejectTarget: RegularizationRequest | null = null;
   rejectionReason = '';
+  confirmWithdrawId: number | null = null;
+  readonly currentUserId = Number(
+    this.authService.getStoredUser()?.employeeId ??
+      this.authService.getStoredUser()?.id ??
+      0,
+  );
 
   showAiAuditModal = false;
   aiAuditLoading = false;
@@ -1175,6 +1213,7 @@ export class RegularizationComponent implements OnInit, OnDestroy {
     { label: 'Pending', value: 'pending', dotClass: 'bg-amber-500' },
     { label: 'Approved', value: 'approved', dotClass: 'bg-emerald-500' },
     { label: 'Rejected', value: 'rejected', dotClass: 'bg-rose-500' },
+    { label: 'Withdrawn', value: 'withdrawn', dotClass: 'bg-slate-400' },
   ];
 
   typeFilterOptions: SelectOption[] = [
@@ -1449,6 +1488,43 @@ export class RegularizationComponent implements OnInit, OnDestroy {
       });
   }
 
+  canWithdraw(req: RegularizationRequest): boolean {
+    return (
+      req.status === 'pending' &&
+      this.currentUserId > 0 &&
+      Number(req.employeeId) === this.currentUserId
+    );
+  }
+
+  askWithdrawPrompt(id: number) {
+    this.confirmWithdrawId = id;
+  }
+
+  cancelWithdrawPrompt() {
+    this.confirmWithdrawId = null;
+  }
+
+  withdrawRequest(req: RegularizationRequest) {
+    if (!this.canWithdraw(req) || this.processingId === req.id) return;
+    this.processingId = req.id;
+    this.regularizationService
+      .withdrawRegularization(req.id, 'Withdrawn by employee')
+      .subscribe({
+        next: () => {
+          this.processingId = null;
+          this.confirmWithdrawId = null;
+          this.toastService.success('Attendance request withdrawn successfully');
+          this.loadRegularizations();
+        },
+        error: (err) => {
+          this.processingId = null;
+          this.toastService.error(
+            err?.error?.message || 'Failed to withdraw request',
+          );
+        },
+      });
+  }
+
   getEmployeeName(req: RegularizationRequest): string {
     const fullName = [req.employee?.firstName, req.employee?.lastName]
       .filter(Boolean)
@@ -1502,6 +1578,8 @@ export class RegularizationComponent implements OnInit, OnDestroy {
         'inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 px-2.5 py-1 text-xs font-semibold text-emerald-800',
       rejected:
         'inline-flex items-center gap-1.5 rounded-full bg-rose-100/80 px-2.5 py-1 text-xs font-semibold text-rose-800',
+      withdrawn:
+        'inline-flex items-center gap-1.5 rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700',
     };
     return (
       classes[status] ||

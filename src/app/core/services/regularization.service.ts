@@ -12,7 +12,7 @@ export interface RegularizationRequest {
     checkIn?: string;
     checkOut?: string;
     reason: string;
-    status: 'pending' | 'approved' | 'rejected';
+    status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
     approvedBy?: number;
     approvedAt?: string;
     rejectionNote?: string;
@@ -178,6 +178,33 @@ export class RegularizationService {
                         newValues: {
                             status: request.status,
                             rejectionNote: rejectionNote
+                        }
+                    }
+                ).subscribe();
+            })
+        );
+    }
+
+    /**
+     * Employee withdraws their own pending regularization request
+     */
+    withdrawRegularization(id: number, reason?: string): Observable<RegularizationRequest> {
+        return this.http.post<any>(
+            `${this.apiUrl}/regularizations/${id}/withdraw`,
+            reason ? { reason } : {}
+        ).pipe(
+            map(res => this.normalizeRegularization(res.data ?? res)),
+            tap((request) => {
+                this.auditLogService.logAction(
+                    AuditAction.UPDATE,
+                    AuditModule.ATTENDANCE,
+                    {
+                        entityName: 'Regularization Request',
+                        entityId: id.toString(),
+                        oldValues: { status: 'pending' },
+                        newValues: {
+                            status: request.status,
+                            reason: reason || 'Withdrawn by employee'
                         }
                     }
                 ).subscribe();

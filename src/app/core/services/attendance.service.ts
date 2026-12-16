@@ -4,6 +4,32 @@ import { Observable, Subject, catchError, map, of, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
+export function formatAttendanceTimeDisplay(value?: string | null): string {
+    if (!value) return '--:--';
+    const trimmed = String(value).trim();
+    if (!trimmed || trimmed === '--:--') return '--:--';
+
+    const timeOnlyMatch = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(trimmed);
+    if (timeOnlyMatch) {
+        const hours = Number(timeOnlyMatch[1]);
+        const minutes = Number(timeOnlyMatch[2]);
+        if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+            const sample = new Date(2000, 0, 1, hours, minutes, 0);
+            return sample.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        }
+    }
+
+    const normalizedInput = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(trimmed)
+        ? trimmed.replace(' ', 'T')
+        : trimmed;
+    const parsed = new Date(normalizedInput);
+    if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
+    return trimmed;
+}
+
 export interface AttendanceRecord {
     id: number;
     employee_id: number;
@@ -104,7 +130,8 @@ export interface ManualAttendanceRequest {
     check_in: string;
     check_out?: string;
     reason: string;
-    status: 'pending' | 'approved' | 'rejected';
+    status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+    rejection_reason?: string | null;
     approved_by?: number;
     approved_at?: string;
     created_at: string;
@@ -785,6 +812,12 @@ export class AttendanceService {
 
     getManualAttendanceRequests(): Observable<ManualAttendanceRequest[]> {
         return this.http.get<any>(`${this.apiUrl}/attendance/manual/requests`).pipe(
+            map((res) => res.data || res)
+        );
+    }
+
+    withdrawManualAttendanceRequest(id: number, reason?: string): Observable<ManualAttendanceRequest> {
+        return this.http.post<any>(`${this.apiUrl}/attendance/manual/${id}/withdraw`, reason ? { reason } : {}).pipe(
             map((res) => res.data || res)
         );
     }
