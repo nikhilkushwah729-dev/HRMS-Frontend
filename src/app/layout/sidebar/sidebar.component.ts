@@ -217,10 +217,13 @@ import { LanguageService } from '../../core/services/language.service';
                 <button
                   type="button"
                   (click)="openLockedModule(link)"
-                  class="flex h-11 w-11 items-center justify-center rounded-md bg-slate-50 text-slate-400 transition hover:bg-slate-100"
-                  [attr.title]="link.label + ' (Locked)'"
+                  class="relative flex h-11 w-11 items-center justify-center rounded-md bg-slate-50 text-slate-400 transition hover:bg-slate-100"
+                  [attr.title]="link.lockReason || (link.label + ' (Locked)')"
                 >
-                  <span [innerHTML]="resolveIcon(link.icon)"></span>
+                  <span class="opacity-65" [innerHTML]="resolveIcon(link.icon)"></span>
+                  <span class="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-amber-600 shadow-xs">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
                 </button>
               } @else {
                 <a
@@ -360,20 +363,20 @@ export class SidebarComponent implements OnInit {
 
   readonly selfServiceLinks = computed(() =>
     ['dashboard', 'self-service'].flatMap((id) =>
-      this.workspaceCatalog.getSectionViews(this.currentUser(), id, { includeLocked: this.isAdmin() }),
+      this.workspaceCatalog.getSectionViews(this.currentUser(), id, { includeLocked: true }),
     ),
   );
   readonly peopleLinks = computed(() =>
-    this.workspaceCatalog.getSectionViews(this.currentUser(), 'employees', { includeLocked: this.isAdmin() }),
+    this.workspaceCatalog.getSectionViews(this.currentUser(), 'employees', { includeLocked: true }),
   );
   readonly attendanceLinks = computed(() =>
-    this.workspaceCatalog.getSectionViews(this.currentUser(), 'attendance', { includeLocked: this.isAdmin() }),
+    this.workspaceCatalog.getSectionViews(this.currentUser(), 'attendance', { includeLocked: true }),
   );
   readonly leaveLinks = computed(() =>
-    this.workspaceCatalog.getSectionViews(this.currentUser(), 'leave', { includeLocked: this.isAdmin() }),
+    this.workspaceCatalog.getSectionViews(this.currentUser(), 'leave', { includeLocked: true }),
   );
   readonly payrollLinks = computed(() =>
-    this.workspaceCatalog.getSectionViews(this.currentUser(), 'payroll', { includeLocked: this.isAdmin() }),
+    this.workspaceCatalog.getSectionViews(this.currentUser(), 'payroll', { includeLocked: true }),
   );
 
   readonly systemLinks = computed(() => {
@@ -384,7 +387,7 @@ export class SidebarComponent implements OnInit {
     sectionIds.push('kiosk-management', 'roles-permissions');
 
     return sectionIds.flatMap((id) =>
-      this.workspaceCatalog.getSectionViews(this.currentUser(), id, { includeLocked: this.isAdmin() }),
+      this.workspaceCatalog.getSectionViews(this.currentUser(), id, { includeLocked: true }),
     );
   });
   readonly compactNavLinks = computed(() =>

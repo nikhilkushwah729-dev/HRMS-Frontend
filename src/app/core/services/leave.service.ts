@@ -190,6 +190,8 @@ export class LeaveService {
     }
 
     private normalizeLeaveRequest(raw: any): LeaveRequest {
+        const durationType = (raw.durationType ?? raw.duration_type ?? 'full_day') as 'full_day' | 'half_day';
+        const halfDaySession = (raw.halfDaySession ?? raw.half_day_session ?? null) as 'first_half' | 'second_half' | null;
         return {
             id: Number(raw.id),
             employeeId: Number(raw.employeeId ?? raw.employee_id ?? 0),
@@ -198,6 +200,8 @@ export class LeaveService {
             startDate: raw.startDate ?? raw.start_date,
             endDate: raw.endDate ?? raw.end_date,
             totalDays: Number(raw.totalDays ?? raw.total_days ?? 0),
+            durationType,
+            halfDaySession,
             reason: raw.reason ?? '',
             supportingDoc: raw.supportingDoc ?? raw.supporting_doc ?? null,
             status: raw.status,

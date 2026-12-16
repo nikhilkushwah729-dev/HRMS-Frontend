@@ -62,13 +62,16 @@ export class WorkspaceCatalogService {
         if (item.isAccessible) return true;
         // If locked items are not requested, hide
         if (!includeLocked) return false;
-        // Strictly hide if the user lacks required permission or role
-        if (!item.discoverable || item.blockedBy?.includes('permission') || item.blockedBy?.includes('role')) {
+        // Keep SaaS platform super_admin-only routes hidden from tenant users
+        const requiredRoles = Array.isArray(item.roles)
+          ? item.roles
+          : item.roles
+            ? [item.roles]
+            : [];
+        if (!isSuper && requiredRoles.includes('super_admin')) {
           return false;
         }
-        // Only show locked items if locked by organization add-on and user is an admin
-        const isAdmin = isSuper || accessUser?.role === 'organization_admin' || accessUser?.role === 'admin' || accessUser?.role === 'hr_manager';
-        return Boolean(item.lockedByAddon && isAdmin);
+        return true;
       });
   }
 

@@ -473,26 +473,60 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
     { label: 'Weekly Off', value: this.weeklyOffPolicyCount() === 1 ? '1 policy' : `${this.weeklyOffPolicyCount()} policies` }
   ]);
 
-  calendarSummary = computed(() => [
-    { label: this.t('selfService.present'), value: this.calendarAttendance().filter(r => r.status === 'present').length, description: this.t('selfService.calendar.standardWorkdays'), tone: 'border-emerald-100 bg-emerald-50/40' },
-    { label: this.t('selfService.absent'), value: this.calendarAttendance().filter(r => r.status === 'absent').length, description: this.t('selfService.calendar.unmarkedActivity'), tone: 'border-rose-100 bg-rose-50/40' },
-    { label: this.t('selfService.leaves'), value: this.calendarAttendance().filter(r => r.status === 'on_leave').length, description: this.t('selfService.calendar.approvedTimeOff'), tone: 'border-violet-100 bg-violet-50/40' },
-    {
-      label: this.t('selfService.holidays'),
-      value: this.upcomingHolidays().filter((holiday) => {
-        const holidayDate = new Date(holiday.date);
-        const cursor = this.calendarCursor();
-        return holidayDate.getFullYear() === cursor.getFullYear() && holidayDate.getMonth() === cursor.getMonth();
-      }).length,
-      description: this.t('selfService.calendar.organizationBreaks'),
-      tone: 'border-sky-100 bg-sky-50/40'
+  approvedLeavesByDate = computed(() => {
+    const map = new Map<string, LeaveRequest>();
+    const leaves = this.leaveHistory().filter(
+      (leave) => String(leave?.status || '').toLowerCase() === 'approved',
+    );
+    for (const leave of leaves) {
+      const startIso = this.tryIsoDate(leave.startDate);
+      const endIso = this.tryIsoDate(leave.endDate) || startIso;
+      if (!startIso || !endIso) continue;
+      const startParts = startIso.split('-').map(Number);
+      const endParts = endIso.split('-').map(Number);
+      const cursor = new Date(startParts[0], startParts[1] - 1, startParts[2]);
+      const endDate = new Date(endParts[0], endParts[1] - 1, endParts[2]);
+      let guard = 0;
+      while (cursor <= endDate && guard < 62) {
+        map.set(this.toIsoDate(cursor), leave);
+        cursor.setDate(cursor.getDate() + 1);
+        guard++;
+      }
     }
-  ]);
+    return map;
+  });
+
+  calendarSummary = computed(() => {
+    const cursor = this.calendarCursor();
+    const monthPrefix = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-`;
+    const attLeaveCount = this.calendarAttendance().filter((r) => r.status === 'on_leave').length;
+    let leaveMapCount = 0;
+    for (const iso of this.approvedLeavesByDate().keys()) {
+      if (iso.startsWith(monthPrefix)) leaveMapCount++;
+    }
+    return [
+      { label: this.t('selfService.present'), value: this.calendarAttendance().filter(r => r.status === 'present').length, description: this.t('selfService.calendar.standardWorkdays'), tone: 'border-emerald-100 bg-emerald-50/40' },
+      { label: this.t('selfService.absent'), value: this.calendarAttendance().filter(r => r.status === 'absent').length, description: this.t('selfService.calendar.unmarkedActivity'), tone: 'border-rose-100 bg-rose-50/40' },
+      { label: this.t('selfService.leaves'), value: Math.max(attLeaveCount, leaveMapCount), description: this.t('selfService.calendar.approvedTimeOff'), tone: 'border-violet-100 bg-violet-50/40' },
+      {
+        label: this.t('selfService.holidays'),
+        value: this.upcomingHolidays().filter((holiday) => {
+          const holidayDate = new Date(holiday.date);
+          return holidayDate.getFullYear() === cursor.getFullYear() && holidayDate.getMonth() === cursor.getMonth();
+        }).length,
+        description: this.t('selfService.calendar.organizationBreaks'),
+        tone: 'border-sky-100 bg-sky-50/40'
+      }
+    ];
+  });
 
   calendarLegends = computed(() => [
     { key: 'present', label: this.t('selfService.present'), dotClass: 'bg-emerald-500', chipClass: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
+    { key: 'absent', label: this.t('selfService.absent'), dotClass: 'bg-red-500', chipClass: 'border-red-200 bg-red-50 text-red-700' },
     { key: 'late', label: this.t('selfService.late'), dotClass: 'bg-amber-500', chipClass: 'border-amber-200 bg-amber-50 text-amber-700' },
-    { key: 'absent', label: this.t('selfService.absent'), dotClass: 'bg-rose-500', chipClass: 'border-rose-200 bg-rose-50 text-rose-700' },
+    { key: 'half_day', label: 'Half Day', dotClass: 'bg-orange-500', chipClass: 'border-orange-200 bg-orange-50 text-orange-700' },
+    { key: 'first_half', label: 'First Half', dotClass: 'bg-cyan-500', chipClass: 'border-cyan-200 bg-cyan-50 text-cyan-700' },
+    { key: 'second_half', label: 'Second Half', dotClass: 'bg-indigo-500', chipClass: 'border-indigo-200 bg-indigo-50 text-indigo-700' },
     { key: 'leave', label: this.t('selfService.leave'), dotClass: 'bg-violet-500', chipClass: 'border-violet-200 bg-violet-50 text-violet-700' },
     { key: 'holiday', label: this.t('selfService.holiday'), dotClass: 'bg-sky-500', chipClass: 'border-sky-200 bg-sky-50 text-sky-700' },
     { key: 'weekend', label: this.t('selfService.off'), dotClass: 'bg-slate-400', chipClass: 'border-slate-200 bg-slate-50 text-slate-500' }
@@ -523,6 +557,9 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
     if (!day) return [];
     if (day.statusKey === 'weekend') return [this.t('selfService.calendar.scheduledWeeklyOff')];
     if (day.statusKey === 'holiday') return [this.t('selfService.calendar.organizationHoliday', { name: day.sublabel || day.label })];
+    if (day.statusKey === 'first_half') return [day.sublabel || 'Approved First Half Leave.', 'Second half work timing applies as scheduled.'];
+    if (day.statusKey === 'second_half') return [day.sublabel || 'Approved Second Half Leave.', 'First half work timing applies as scheduled.'];
+    if (day.statusKey === 'half_day') return [day.sublabel || 'Half day attendance/leave recorded for this date.'];
     if (day.statusKey === 'leave') return [this.t('selfService.calendar.approvedLeave', { name: day.sublabel || day.label })];
     if (day.statusKey === 'absent') return ['No check-in was recorded for this day.', 'You can review attendance or raise a correction if needed.'];
     if (day.statusKey === 'late') return [day.sublabel || 'Late arrival was recorded for this day.', this.t('selfService.calendar.standardWorkdayRecorded')];
@@ -990,6 +1027,7 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
         .filter((entry): entry is readonly [string, AttendanceRecord] => entry !== null)
     );
     const holidaysByDate = new Map(this.upcomingHolidays().map(h => [h.date, h.name]));
+    const leavesByDate = this.approvedLeavesByDate();
     const todayKey = this.toIsoDate(new Date());
     const items: CalendarDay[] = [];
 
@@ -997,7 +1035,12 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
       const date = new Date(cursor);
       const iso = this.toIsoDate(date);
       const inCurrentMonth = date.getMonth() === month.getMonth();
-      const meta = this.resolveCalendarMeta(date, attendanceByDate.get(iso), holidaysByDate.get(iso));
+      const meta = this.resolveCalendarMeta(
+        date,
+        attendanceByDate.get(iso),
+        holidaysByDate.get(iso),
+        leavesByDate.get(iso),
+      );
 
       items.push({
         date, iso, dayNumber: date.getDate(), inCurrentMonth, isToday: iso === todayKey,
@@ -1008,9 +1051,61 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
     return items;
   }
 
-  private resolveCalendarMeta(date: Date, att: AttendanceRecord | undefined, holiday: string | undefined): any {
+  private resolveCalendarMeta(
+    date: Date,
+    att: AttendanceRecord | undefined,
+    holiday: string | undefined,
+    leave?: LeaveRequest,
+  ): any {
     const isWeekend = date.getDay() === 0 || date.getDay() === 6;
     if (holiday) return { statusKey: 'holiday', label: this.t('selfService.holiday'), sublabel: holiday, dotClass: 'bg-sky-500', chipClass: 'border-sky-200 bg-sky-50 text-sky-700', cardClass: 'border-sky-100 bg-sky-50/50' };
+
+    if (leave) {
+      const leaveName = leave.leaveType?.typeName || leave.leaveType?.type || this.t('selfService.leave');
+      const punchSuffix = att?.check_in
+        ? ` · ${this.t('selfService.calendar.entryAt', { time: new Date(att.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}`
+        : '';
+
+      if (leave.durationType === 'half_day' && leave.halfDaySession === 'first_half') {
+        return {
+          statusKey: 'first_half',
+          label: 'First Half Leave',
+          sublabel: `${leaveName} (First Half)${punchSuffix}`,
+          dotClass: 'bg-cyan-500',
+          chipClass: 'border-cyan-200 bg-cyan-50/90 text-cyan-700',
+          cardClass: 'border-cyan-100 bg-gradient-to-br from-cyan-50/95 to-white'
+        };
+      }
+      if (leave.durationType === 'half_day' && leave.halfDaySession === 'second_half') {
+        return {
+          statusKey: 'second_half',
+          label: 'Second Half Leave',
+          sublabel: `${leaveName} (Second Half)${punchSuffix}`,
+          dotClass: 'bg-indigo-500',
+          chipClass: 'border-indigo-200 bg-indigo-50/90 text-indigo-700',
+          cardClass: 'border-indigo-100 bg-gradient-to-br from-indigo-50/95 to-white'
+        };
+      }
+      if (leave.durationType === 'half_day') {
+        return {
+          statusKey: 'half_day',
+          label: 'Half Day Leave',
+          sublabel: `${leaveName} (Half Day)${punchSuffix}`,
+          dotClass: 'bg-orange-500',
+          chipClass: 'border-orange-200 bg-orange-50/90 text-orange-700',
+          cardClass: 'border-orange-100 bg-gradient-to-br from-orange-50/95 to-white'
+        };
+      }
+      return {
+        statusKey: 'leave',
+        label: this.t('selfService.leave'),
+        sublabel: leave.reason ? `${leaveName} — ${leave.reason}` : leaveName,
+        dotClass: 'bg-violet-500',
+        chipClass: 'border-violet-200 bg-violet-50/90 text-violet-700',
+        cardClass: 'border-violet-100 bg-gradient-to-br from-violet-50/95 to-white'
+      };
+    }
+
     if (att) {
       const normalizedStatus = String(att.status || '').toLowerCase();
       if (normalizedStatus === 'absent') {
@@ -1018,12 +1113,33 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
           statusKey: 'absent',
           label: this.t('selfService.absent'),
           sublabel: 'Attendance not marked',
-          dotClass: 'bg-rose-500',
-          chipClass: 'border-rose-200 bg-rose-50/90 text-rose-700',
-          cardClass: 'border-rose-100 bg-gradient-to-br from-rose-50/95 to-white'
+          dotClass: 'bg-red-500',
+          chipClass: 'border-red-200 bg-red-50/90 text-red-700',
+          cardClass: 'border-red-100 bg-gradient-to-br from-red-50/95 to-white'
         };
       }
       if (normalizedStatus === 'on_leave') {
+        const lowerNotes = String(att.notes || '').toLowerCase();
+        if (lowerNotes.includes('first_half') || lowerNotes.includes('first half')) {
+          return {
+            statusKey: 'first_half',
+            label: 'First Half Leave',
+            sublabel: att.notes || 'Approved First Half Leave',
+            dotClass: 'bg-cyan-500',
+            chipClass: 'border-cyan-200 bg-cyan-50/90 text-cyan-700',
+            cardClass: 'border-cyan-100 bg-gradient-to-br from-cyan-50/95 to-white'
+          };
+        }
+        if (lowerNotes.includes('second_half') || lowerNotes.includes('second half')) {
+          return {
+            statusKey: 'second_half',
+            label: 'Second Half Leave',
+            sublabel: att.notes || 'Approved Second Half Leave',
+            dotClass: 'bg-indigo-500',
+            chipClass: 'border-indigo-200 bg-indigo-50/90 text-indigo-700',
+            cardClass: 'border-indigo-100 bg-gradient-to-br from-indigo-50/95 to-white'
+          };
+        }
         return {
           statusKey: 'leave',
           label: this.t('selfService.leave'),
@@ -1031,6 +1147,18 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
           dotClass: 'bg-violet-500',
           chipClass: 'border-violet-200 bg-violet-50/90 text-violet-700',
           cardClass: 'border-violet-100 bg-gradient-to-br from-violet-50/95 to-white'
+        };
+      }
+      if (normalizedStatus === 'half_day' || att.is_half_day) {
+        return {
+          statusKey: 'half_day',
+          label: 'Half Day',
+          sublabel: att.check_in
+            ? this.t('selfService.calendar.entryAt', { time: new Date(att.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
+            : 'Half day attendance recorded',
+          dotClass: 'bg-orange-500',
+          chipClass: 'border-orange-200 bg-orange-50/90 text-orange-700',
+          cardClass: 'border-orange-100 bg-gradient-to-br from-orange-50/95 to-white'
         };
       }
       if (normalizedStatus === 'holiday') {

@@ -85,11 +85,11 @@ export interface CalendarDay {
           </div>
         </div>
 
-        <div class="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-3 2xl:grid-cols-6">
+        <div class="mt-4 flex flex-wrap gap-2">
           @for (legend of legends(); track legend.key) {
-            <div class="flex min-w-0 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+            <div class="inline-flex min-w-0 items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700">
               <span class="h-2.5 w-2.5 rounded-full shrink-0" [ngClass]="legend.dotClass"></span>
-              <span class="break-words leading-4 text-[11px] sm:text-xs">{{ legendDisplayLabel(legend.key, legend.label) }}</span>
+              <span class="whitespace-nowrap leading-4 text-[11px] sm:text-xs">{{ legendDisplayLabel(legend.key, legend.label) }}</span>
             </div>
           }
         </div>
@@ -207,30 +207,54 @@ export class EssCalendarComponent {
     this.languageService.t(key, params);
 
   calendarDayClasses(day: CalendarDay): string {
-    if (day.isToday) {
-      return 'bg-slate-900 text-white shadow-sm';
-    }
+    const selectedRing = this.selectedDay()?.iso === day.iso
+      ? 'ring-2 ring-slate-900 ring-offset-2 shadow-sm'
+      : '';
+    const todayRing = day.isToday && !selectedRing
+      ? 'ring-2 ring-teal-700 ring-offset-1 shadow-sm'
+      : '';
 
-    if (this.selectedDay()?.iso === day.iso) {
-      return 'bg-emerald-500 text-white shadow-sm';
-    }
-
+    let baseClass: string;
     switch (day.statusKey) {
       case 'present':
-        return 'bg-emerald-500 text-white';
+        baseClass = 'bg-emerald-500 text-white';
+        break;
       case 'late':
-        return 'bg-amber-300 text-amber-950 ring-1 ring-amber-400';
+        baseClass = 'bg-amber-400 text-amber-950 ring-1 ring-amber-500';
+        break;
       case 'absent':
-        return 'bg-rose-500 text-white';
+        baseClass = 'bg-red-500 text-white';
+        break;
+      case 'half_day':
+        baseClass = 'bg-orange-500 text-white';
+        break;
+      case 'first_half':
+        baseClass = 'bg-cyan-500 text-white';
+        break;
+      case 'second_half':
+        baseClass = 'bg-indigo-500 text-white';
+        break;
       case 'leave':
-        return 'bg-yellow-300 text-yellow-950 ring-1 ring-yellow-400';
+        baseClass = 'bg-violet-500 text-white';
+        break;
       case 'holiday':
-        return 'bg-sky-500 text-white';
+        baseClass = 'bg-sky-500 text-white';
+        break;
       case 'weekend':
-        return 'bg-slate-300 text-slate-700';
+        baseClass = 'bg-slate-300 text-slate-700';
+        break;
       default:
-        return 'bg-white text-slate-900 ring-1 ring-slate-200';
+        if (day.isToday) {
+          baseClass = 'bg-slate-900 text-white shadow-sm';
+        } else if (this.selectedDay()?.iso === day.iso) {
+          baseClass = 'bg-emerald-500 text-white shadow-sm';
+        } else {
+          baseClass = 'bg-white text-slate-900 ring-1 ring-slate-200';
+        }
+        break;
     }
+
+    return [baseClass, selectedRing, todayRing].filter(Boolean).join(' ');
   }
 
   legendDisplayLabel(key: string, fallback: string): string {
@@ -241,6 +265,12 @@ export class EssCalendarComponent {
         return 'Late';
       case 'absent':
         return 'Absent';
+      case 'half_day':
+        return 'Half Day';
+      case 'first_half':
+        return 'First Half';
+      case 'second_half':
+        return 'Second Half';
       case 'leave':
         return 'Leave';
       case 'holiday':

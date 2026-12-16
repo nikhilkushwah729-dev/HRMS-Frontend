@@ -21,6 +21,7 @@ import {
   BreakRecord,
   GeoFenceZone,
 } from '../../core/services/attendance.service';
+import { LeaveService, LeaveRequest } from '../../core/services/leave.service';
 import { FaceRecognitionService } from '../../core/services/face-recognition.service';
 import { AuthService } from '../../core/services/auth.service';
 import { User } from '../../core/models/auth.model';
@@ -960,31 +961,15 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
             >
               <div
                 *ngIf="day.date"
+                [attr.title]="getCalendarDayTitle(day)"
                 class="flex h-[58px] w-full flex-col items-center justify-center rounded-[20px] border transition-all sm:h-[66px] lg:h-[72px]"
-                [ngClass]="{
-                  'bg-teal-600 text-white border-teal-600 shadow-sm': day.isToday,
-                  'bg-slate-100 border-slate-300 shadow-sm': day.isSelected && !day.isToday,
-                  'border-slate-100 bg-slate-100/60 hover:border-slate-200': !day.isSelected && !day.isToday && day.isCurrentMonth && day.isWeekend && !day.attendance,
-                  'border-slate-100 bg-white hover:border-slate-200 hover:bg-slate-50': !day.isSelected && !day.isToday && day.isCurrentMonth && (!day.isWeekend || day.attendance),
-                  'border-transparent bg-transparent': !day.isCurrentMonth
-                }"
+                [ngClass]="getCalendarTileClass(day)"
               >
-                <span
-                  class="text-sm font-bold"
-                  [ngClass]="{
-                    'text-white': day.isToday,
-                    'text-slate-400': !day.isToday && day.isWeekend && !day.attendance,
-                    'text-slate-900': !day.isToday && (!day.isWeekend || day.attendance),
-                  }"
-                  >{{ day.dayNumber }}</span
-                >
+                <span class="text-sm font-bold">{{ day.dayNumber }}</span>
                 <div
-                  *ngIf="day.attendance || (day.isCurrentMonth && day.isWeekend)"
+                  *ngIf="day.calendarStatus"
                   class="mt-1 h-1.5 w-1.5 rounded-full"
-                  [ngClass]="[
-                    day.attendance ? getCalendarStatusColor(day.attendance.status) : 'bg-slate-400',
-                    day.isToday ? 'ring-1 ring-white/80' : ''
-                  ]"
+                  [ngClass]="getCalendarStatusColor(day.calendarStatus)"
                 ></div>
               </div>
             </div>
@@ -1017,6 +1002,19 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
             <span class="break-words rounded-full px-3 py-1 text-xs font-bold" [ngClass]="selectedAttendanceStatusClass()">
               {{ selectedAttendanceStatusLabel() }}
             </span>
+          </div>
+
+          <div
+            *ngIf="selectedLeaveForDate() as leave"
+            class="mt-4 rounded-[20px] border border-violet-200 bg-violet-50/70 p-3.5 text-xs text-violet-900"
+          >
+            <p class="font-bold">
+              {{ leave.leaveType?.typeName || leave.leaveType?.type || 'Approved Leave' }}
+              <span *ngIf="leave.durationType === 'half_day'">
+                ({{ leave.halfDaySession === 'first_half' ? 'First Half' : leave.halfDaySession === 'second_half' ? 'Second Half' : 'Half Day' }})
+              </span>
+            </p>
+            <p *ngIf="leave.reason" class="mt-1 text-violet-700">{{ leave.reason }}</p>
           </div>
 
           <div *ngIf="selectedAttendanceRecord(); else noAttendanceSelected" class="mt-5 space-y-4">
@@ -1984,6 +1982,7 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
 })
 export class AttendanceComponent implements OnInit, OnDestroy {
   private attendanceService = inject(AttendanceService);
+  private leaveService = inject(LeaveService);
   private faceRecognitionService = inject(FaceRecognitionService);
   private authService = inject(AuthService);
   private toastService = inject(ToastService);
@@ -2001,6 +2000,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   history = signal<AttendanceRecord[]>([]);
   monthlyHistory = signal<AttendanceRecord[]>([]);
   monthlyHistoryLoaded = signal<boolean>(false);
+  approvedLeaves = signal<LeaveRequest[]>([]);
   todayAttendance = signal<TodayAttendance | null>(null);
   stats = signal<AttendanceStats | null>(null);
 
@@ -2150,11 +2150,14 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   statusLegend = [
-    { status: 'present', label: 'Present', color: 'bg-green-500' },
-    { status: 'late', label: 'Late', color: 'bg-amber-500' },
+    { status: 'present', label: 'Present', color: 'bg-emerald-500' },
     { status: 'absent', label: 'Absent', color: 'bg-red-500' },
-    { status: 'on_leave', label: 'Leave', color: 'bg-blue-500' },
-    { status: 'holiday', label: 'Holiday', color: 'bg-purple-500' },
+    { status: 'late', label: 'Late', color: 'bg-amber-500' },
+    { status: 'half_day', label: 'Half Day', color: 'bg-orange-500' },
+    { status: 'first_half', label: 'First Half', color: 'bg-cyan-500' },
+    { status: 'second_half', label: 'Second Half', color: 'bg-indigo-500' },
+    { status: 'on_leave', label: 'Leave', color: 'bg-violet-500' },
+    { status: 'holiday', label: 'Holiday', color: 'bg-sky-500' },
     { status: 'weekend', label: 'Weekly Off', color: 'bg-slate-400' },
   ];
 
@@ -2386,6 +2389,16 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         this.geofenceEnabled.set(false);
         this.geofenceRequired.set(false);
       },
+    });
+
+    this.leaveService.getLeaveHistory().subscribe({
+      next: (leaves) => {
+        this.approvedLeaves.set(
+          (leaves || []).filter((l) => String(l?.status || '').toLowerCase() === 'approved'),
+        );
+        this.generateCalendar();
+      },
+      error: () => this.approvedLeaves.set([]),
     });
 
     this.loadDataForCurrentView();
@@ -4735,6 +4748,60 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   // ============ CALENDAR ============
 
+  private findApprovedLeaveForDate(dateStr: string): LeaveRequest | null {
+    for (const leave of this.approvedLeaves()) {
+      const startIso = String(leave?.startDate || '').slice(0, 10);
+      const endIso = String(leave?.endDate || startIso).slice(0, 10);
+      if (startIso && endIso && dateStr >= startIso && dateStr <= endIso) {
+        return leave;
+      }
+    }
+    return null;
+  }
+
+  private resolveCalendarStatus(
+    attendance: AttendanceRecord | undefined,
+    leave: LeaveRequest | null,
+    isWeekend: boolean,
+  ): string | null {
+    if (attendance?.status === 'holiday') {
+      return 'holiday';
+    }
+    if (leave) {
+      if (leave.durationType === 'half_day' && leave.halfDaySession === 'first_half') {
+        return 'first_half';
+      }
+      if (leave.durationType === 'half_day' && leave.halfDaySession === 'second_half') {
+        return 'second_half';
+      }
+      if (leave.durationType === 'half_day') {
+        return 'half_day';
+      }
+      return 'on_leave';
+    }
+    if (attendance) {
+      const status = String(attendance.status || '').toLowerCase();
+      if (status === 'on_leave') {
+        const lowerNotes = String(attendance.notes || '').toLowerCase();
+        if (lowerNotes.includes('first_half') || lowerNotes.includes('first half')) {
+          return 'first_half';
+        }
+        if (lowerNotes.includes('second_half') || lowerNotes.includes('second half')) {
+          return 'second_half';
+        }
+        return 'on_leave';
+      }
+      if (status === 'half_day' || attendance.is_half_day) {
+        return 'half_day';
+      }
+      if (attendance.is_late && status !== 'absent') {
+        return 'late';
+      }
+      return status || 'present';
+    }
+    return isWeekend ? 'weekend' : null;
+  }
+
   generateCalendar() {
     const year = this.currentYear();
     const month = this.currentMonth();
@@ -4761,7 +4828,9 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       const date = new Date(year, month, i);
       const dateStr = this.toLocalIsoDate(date);
       const attendance = sourceRecords.find((h) => h.date === dateStr);
+      const leave = this.findApprovedLeaveForDate(dateStr);
       const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+      const calendarStatus = this.resolveCalendarStatus(attendance, leave, isWeekend);
 
       days.push({
         dayNumber: i,
@@ -4770,7 +4839,9 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         isWeekend,
         isToday: date.toDateString() === today.toDateString(),
         isSelected: this.selectedDate() === dateStr,
-        attendance: attendance,
+        attendance,
+        leave,
+        calendarStatus,
       });
     }
 
@@ -4960,13 +5031,45 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     return this.formatIsoDateLabel(selected);
   }
 
+  selectedLeaveForDate(): LeaveRequest | null {
+    const selected = this.selectedDate();
+    if (!selected) return null;
+    return this.findApprovedLeaveForDate(selected);
+  }
+
   selectedAttendanceStatusLabel(): string {
+    const leave = this.selectedLeaveForDate();
+    if (leave) {
+      if (leave.durationType === 'half_day' && leave.halfDaySession === 'first_half') {
+        return 'First Half Leave';
+      }
+      if (leave.durationType === 'half_day' && leave.halfDaySession === 'second_half') {
+        return 'Second Half Leave';
+      }
+      if (leave.durationType === 'half_day') {
+        return 'Half Day Leave';
+      }
+      return 'Leave';
+    }
     const record = this.selectedAttendanceRecord();
     if (record) return this.getRecordStatusLabel(record.status);
     return this.isSelectedDateWeekend() ? 'Weekly Off' : 'No record';
   }
 
   selectedAttendanceStatusClass(): string {
+    const leave = this.selectedLeaveForDate();
+    if (leave) {
+      if (leave.durationType === 'half_day' && leave.halfDaySession === 'first_half') {
+        return this.getStatusClass('first_half');
+      }
+      if (leave.durationType === 'half_day' && leave.halfDaySession === 'second_half') {
+        return this.getStatusClass('second_half');
+      }
+      if (leave.durationType === 'half_day') {
+        return this.getStatusClass('half_day');
+      }
+      return this.getStatusClass('on_leave');
+    }
     const record = this.selectedAttendanceRecord();
     if (record) {
       return this.getStatusClass(record.status);
@@ -5072,12 +5175,14 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       .slice(0, 5);
   }
 
-  getRecordStatusLabel(status: AttendanceRecord['status']): string {
-    const labels: Record<AttendanceRecord['status'], string> = {
+  getRecordStatusLabel(status: string): string {
+    const labels: Record<string, string> = {
       present: 'Present',
       absent: 'Absent',
       late: 'Late',
       half_day: 'Half Day',
+      first_half: 'First Half Leave',
+      second_half: 'Second Half Leave',
       on_leave: 'Leave',
       holiday: 'Holiday',
       weekend: 'Weekly Off',
@@ -5093,29 +5198,69 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   getStatusClass(status: string): string {
     const classes: Record<string, string> = {
-      present: 'bg-green-50 text-success border-green-200',
-      absent: 'bg-red-50 text-error border-red-200',
-      late: 'bg-amber-50 text-warning border-amber-200',
-      half_day: 'bg-orange-50 text-orange-600 border-orange-200',
-      on_leave: 'bg-blue-50 text-blue-600 border-blue-200',
-      holiday: 'bg-purple-50 text-purple-600 border-purple-200',
-      weekend: 'bg-slate-50 text-slate-500 border-slate-200',
-      weekly_off: 'bg-slate-50 text-slate-500 border-slate-200',
+      present: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      absent: 'bg-red-50 text-red-700 border-red-200',
+      late: 'bg-amber-50 text-amber-800 border-amber-200',
+      half_day: 'bg-orange-50 text-orange-700 border-orange-200',
+      first_half: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+      second_half: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      on_leave: 'bg-violet-50 text-violet-700 border-violet-200',
+      holiday: 'bg-sky-50 text-sky-700 border-sky-200',
+      weekend: 'bg-slate-100 text-slate-600 border-slate-200',
+      weekly_off: 'bg-slate-100 text-slate-600 border-slate-200',
     };
-    return classes[status] || 'bg-slate-50 text-slate-600';
+    return classes[status] || 'bg-slate-50 text-slate-600 border-slate-200';
   }
 
   getCalendarStatusColor(status: string): string {
     const colors: Record<string, string> = {
-      present: 'bg-green-500',
+      present: 'bg-emerald-500',
       absent: 'bg-red-500',
       late: 'bg-amber-500',
       half_day: 'bg-orange-500',
-      on_leave: 'bg-blue-500',
-      holiday: 'bg-purple-500',
+      first_half: 'bg-cyan-500',
+      second_half: 'bg-indigo-500',
+      on_leave: 'bg-violet-500',
+      holiday: 'bg-sky-500',
       weekend: 'bg-slate-400',
       weekly_off: 'bg-slate-400',
     };
     return colors[status] || 'bg-slate-300';
+  }
+
+  getCalendarTileClass(day: any): string {
+    if (!day?.isCurrentMonth) {
+      return 'border-transparent bg-transparent';
+    }
+
+    const tileStyles: Record<string, string> = {
+      present: 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100/80',
+      absent: 'bg-red-50 border-red-300 text-red-900 hover:bg-red-100/80',
+      late: 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100/80',
+      half_day: 'bg-orange-50 border-orange-300 text-orange-900 hover:bg-orange-100/80',
+      first_half: 'bg-cyan-50 border-cyan-300 text-cyan-900 hover:bg-cyan-100/80',
+      second_half: 'bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100/80',
+      on_leave: 'bg-violet-50 border-violet-300 text-violet-900 hover:bg-violet-100/80',
+      holiday: 'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100/80',
+      weekend: 'bg-slate-100/80 border-slate-200 text-slate-500 hover:border-slate-300',
+    };
+
+    const statusClass =
+      tileStyles[String(day.calendarStatus || '')] ||
+      'border-slate-100 bg-white text-slate-900 hover:border-slate-200 hover:bg-slate-50';
+
+    const ringClass = day.isSelected
+      ? 'ring-2 ring-slate-900 ring-offset-1 shadow-sm'
+      : day.isToday
+        ? 'ring-2 ring-teal-600 ring-offset-1 shadow-sm'
+        : '';
+
+    return `${statusClass} ${ringClass}`.trim();
+  }
+
+  getCalendarDayTitle(day: any): string {
+    if (!day?.date) return '';
+    if (!day.calendarStatus) return day.date;
+    return `${day.date}: ${this.getRecordStatusLabel(day.calendarStatus)}`;
   }
 }

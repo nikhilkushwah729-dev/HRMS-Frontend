@@ -16,6 +16,7 @@ import { AppLanguage, LanguageService } from '../../core/services/language.servi
 import { User } from '../../core/models/auth.model';
 import { catchError, forkJoin, of } from 'rxjs';
 import { PermissionService } from '../../core/services/permission.service';
+import { ToastService } from '../../core/services/toast.service';
 import { filter } from 'rxjs/operators';
 import { WorkspaceCatalogService } from '../../core/access/workspace-catalog.service';
 import {
@@ -169,16 +170,22 @@ type TopNavItem = {
               (scroll)="updateScrollVisibility()"
               class="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-200/60 bg-white/40 p-1.5 backdrop-blur-md hidescrollbar scroll-smooth"
             >
-              @for (item of topNavigationTabs(); track item.route) {
+              @for (item of topNavigationTabs(); track item.label) {
                 <button
                   type="button"
                   (click)="item.isLocked ? openLockedTopNav(item) : goToSearchResult(item.route)"
-                  class="group relative inline-flex shrink-0 items-center gap-2.5 rounded-lg px-4 py-2 text-sm font-bold transition-all duration-300"
-                  [ngClass]="item.isLocked ? 'text-rose-600 hover:bg-rose-50' : (isActiveRoute(item.route) ? 'bg-slate-900 text-white shadow-[0_8px_20px_rgba(15,23,42,0.15)]' : 'text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm')"
+                  [attr.title]="item.isLocked ? (item.lockReason || (item.label + ' (Locked)')) : item.label"
+                  class="group relative inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-bold transition-all duration-300"
+                  [ngClass]="item.isLocked ? 'text-slate-400 hover:bg-amber-50/80 hover:text-slate-600' : (isActiveRoute(item.route) ? 'bg-slate-900 text-white shadow-[0_8px_20px_rgba(15,23,42,0.15)]' : 'text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm')"
                 >
-                  <span class="top-nav-icon transition-transform group-hover:scale-110" [innerHTML]="topNavIcon(item.icon)"></span>
+                  <span class="top-nav-icon transition-transform group-hover:scale-110" [class.opacity-60]="item.isLocked" [innerHTML]="topNavIcon(item.icon)"></span>
                   <span class="truncate">{{ item.label }}</span>
-                  @if (isActiveRoute(item.route)) {
+                  @if (item.isLocked) {
+                    <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-md border border-amber-200 bg-amber-50 text-amber-600">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                  }
+                  @if (!item.isLocked && isActiveRoute(item.route)) {
                     <span class="absolute -bottom-1 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-slate-900/20 lg:hidden"></span>
                   }
                 </button>
@@ -905,6 +912,7 @@ export class TopbarComponent implements OnInit {
   private organizationService = inject(OrganizationService);
   private subscriptionService = inject(SubscriptionService);
   private languageService = inject(LanguageService);
+  private toastService = inject(ToastService);
   private destroyRef = inject(DestroyRef);
   layoutService = inject(LayoutService);
   notifService = inject(NotificationService);
@@ -1255,12 +1263,29 @@ export class TopbarComponent implements OnInit {
 
   openLockedModule(module: ModuleTab) {
     this.closeAll();
-    this.router.navigateByUrl('/billing');
+    this.handleLockedNavigation(module.label, module.lockReason);
   }
 
   openLockedTopNav(item: TopNavItem) {
     this.closeAll();
-    this.router.navigateByUrl('/billing');
+    this.handleLockedNavigation(item.label, item.lockReason);
+  }
+
+  private handleLockedNavigation(label: string, lockReason?: string | null) {
+    const reason = lockReason || `Access Restricted: You do not have permission for ${label}.`;
+    this.toastService.warning(reason);
+
+    const user = this.currentUser() ?? this.authService.getStoredUser();
+    const isAdmin = this.permissionService.isAdminUser(user);
+    const lowerReason = reason.toLowerCase();
+    const isAddonLock =
+      lowerReason.includes('add-on') ||
+      lowerReason.includes('not active') ||
+      lowerReason.includes('deactivated');
+
+    if (isAdmin && isAddonLock) {
+      this.router.navigateByUrl('/billing');
+    }
   }
 
   toggleAddonsPanel() {
@@ -1691,8 +1716,27 @@ export class TopbarComponent implements OnInit {
     route: string | null,
     icon: string,
   ): TopNavItem | null {
-    if (!route || !this.canAccess(route)) {
+    if (!route) {
       return null;
+    }
+
+    if (!this.canAccess(route)) {
+      const user = this.currentUser() ?? this.authService.getStoredUser();
+      const targetPath = this.normalizeRouteForAccess(route);
+      const matchingView = this.workspaceCatalog
+        .getAllViews(user, { includeLocked: true })
+        .find((item) => {
+          const itemPath = this.normalizeRouteForAccess(item.route);
+          return targetPath === itemPath || targetPath.startsWith(`${itemPath}/`);
+        });
+
+      return {
+        label,
+        route,
+        icon,
+        isLocked: true,
+        lockReason: matchingView?.lockReason || `Access Restricted: You do not have permission for ${label}.`,
+      };
     }
 
     return {
@@ -1705,7 +1749,7 @@ export class TopbarComponent implements OnInit {
   }
 
   private resolveTopNavRoute(candidates: string[]): string | null {
-    return candidates.find((route) => this.canAccess(route)) ?? null;
+    return candidates.find((route) => this.canAccess(route)) ?? candidates[0] ?? null;
   }
 
   private attendanceTopNavRoute(): string | null {
