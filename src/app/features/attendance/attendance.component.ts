@@ -5170,12 +5170,16 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   selectedAttendanceCheckInImage(): string | null {
     const record = this.selectedAttendanceRecord();
-    return record?.check_in_photo || record?.selfie_url || null;
+    if (record?.check_in_photo) return record.check_in_photo;
+    if (record?.selfie_url && !record?.check_out) return record.selfie_url;
+    return null;
   }
 
   selectedAttendanceCheckOutImage(): string | null {
     const record = this.selectedAttendanceRecord();
-    return record?.check_out_photo || null;
+    if (record?.check_out_photo) return record.check_out_photo;
+    if (record?.selfie_url && record?.check_out && !record?.check_in_photo) return record.selfie_url;
+    return null;
   }
 
   selectedAttendanceAvatarFallback(): string | null {

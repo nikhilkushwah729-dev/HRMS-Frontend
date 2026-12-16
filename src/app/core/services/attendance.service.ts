@@ -528,6 +528,8 @@ export class AttendanceService {
                 raw?.check_in_image ??
                 raw?.inPhoto ??
                 raw?.in_photo ??
+                parsedDeviceInfo?.checkInPhoto ??
+                parsedDeviceInfo?.check_in_photo ??
                 null
             ),
             check_out_photo: this.normalizeAssetUrl(
@@ -539,6 +541,8 @@ export class AttendanceService {
                 raw?.check_out_image ??
                 raw?.outPhoto ??
                 raw?.out_photo ??
+                parsedDeviceInfo?.checkOutPhoto ??
+                parsedDeviceInfo?.check_out_photo ??
                 null
             ),
             work_hours: normalizedWorkHours,
