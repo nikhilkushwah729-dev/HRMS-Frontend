@@ -88,7 +88,7 @@ export interface AttendanceMarkPhoto {
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Work Hours</th>
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
               <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Face Match</th>
-              <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Mark Photo</th>
+              <th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Mark Photo (In / Out)</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 text-xs">
