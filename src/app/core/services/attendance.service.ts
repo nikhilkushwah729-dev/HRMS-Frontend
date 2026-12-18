@@ -505,6 +505,48 @@ export class AttendanceService {
                 : 0
         );
 
+        const rawInPhoto = this.normalizeAssetUrl(
+            raw?.checkInPhoto ??
+            raw?.check_in_photo ??
+            raw?.checkInSelfie ??
+            raw?.check_in_selfie ??
+            raw?.checkInImage ??
+            raw?.check_in_image ??
+            raw?.inPhoto ??
+            raw?.in_photo ??
+            parsedDeviceInfo?.checkInPhoto ??
+            parsedDeviceInfo?.check_in_photo ??
+            null
+        );
+        const rawOutPhoto = this.normalizeAssetUrl(
+            raw?.checkOutPhoto ??
+            raw?.check_out_photo ??
+            raw?.checkOutSelfie ??
+            raw?.check_out_selfie ??
+            raw?.checkOutImage ??
+            raw?.check_out_image ??
+            raw?.outPhoto ??
+            raw?.out_photo ??
+            parsedDeviceInfo?.checkOutPhoto ??
+            parsedDeviceInfo?.check_out_photo ??
+            null
+        );
+        const rawSelfiePhoto = this.normalizeAssetUrl(
+            raw?.selfieUrl ??
+            raw?.selfie_url ??
+            raw?.markPhoto ??
+            raw?.mark_photo ??
+            raw?.attendancePhoto ??
+            raw?.attendance_photo ??
+            raw?.imageUrl ??
+            raw?.image_url ??
+            parsedDeviceInfo?.selfieUrl ??
+            parsedDeviceInfo?.imageUrl ??
+            null
+        );
+        const resolvedInPhoto = rawInPhoto ?? (!normalizedCheckOut && !rawOutPhoto ? rawSelfiePhoto : null);
+        const resolvedOutPhoto = rawOutPhoto ?? (normalizedCheckOut ? rawSelfiePhoto : null);
+
         return {
             id: Number(raw?.id ?? Date.now()),
             employee_id: employeeId,
@@ -519,32 +561,8 @@ export class AttendanceService {
             date: this.extractIsoDateOnly(rawDate),
             check_in: normalizedCheckIn,
             check_out: normalizedCheckOut,
-            check_in_photo: this.normalizeAssetUrl(
-                raw?.checkInPhoto ??
-                raw?.check_in_photo ??
-                raw?.checkInSelfie ??
-                raw?.check_in_selfie ??
-                raw?.checkInImage ??
-                raw?.check_in_image ??
-                raw?.inPhoto ??
-                raw?.in_photo ??
-                parsedDeviceInfo?.checkInPhoto ??
-                parsedDeviceInfo?.check_in_photo ??
-                null
-            ),
-            check_out_photo: this.normalizeAssetUrl(
-                raw?.checkOutPhoto ??
-                raw?.check_out_photo ??
-                raw?.checkOutSelfie ??
-                raw?.check_out_selfie ??
-                raw?.checkOutImage ??
-                raw?.check_out_image ??
-                raw?.outPhoto ??
-                raw?.out_photo ??
-                parsedDeviceInfo?.checkOutPhoto ??
-                parsedDeviceInfo?.check_out_photo ??
-                null
-            ),
+            check_in_photo: resolvedInPhoto,
+            check_out_photo: resolvedOutPhoto,
             work_hours: normalizedWorkHours,
             net_work_hours: this.parseOptionalNumber(raw?.netWorkHours ?? raw?.net_work_hours),
             expected_hours: expectedHours,
@@ -552,23 +570,7 @@ export class AttendanceService {
             undertime_hours: undertimeHours,
             total_break_min: Number(raw?.totalBreakMin ?? raw?.total_break_min ?? 0),
             status: raw?.status ?? 'present',
-            selfie_url: this.normalizeAssetUrl(
-                raw?.selfieUrl ??
-                raw?.selfie_url ??
-                raw?.markPhoto ??
-                raw?.mark_photo ??
-                raw?.attendancePhoto ??
-                raw?.attendance_photo ??
-                raw?.imageUrl ??
-                raw?.image_url ??
-                parsedDeviceInfo?.selfieUrl ??
-                parsedDeviceInfo?.imageUrl ??
-                raw?.checkInPhoto ??
-                raw?.check_in_photo ??
-                raw?.checkOutPhoto ??
-                raw?.check_out_photo ??
-                null
-            ),
+            selfie_url: rawSelfiePhoto ?? resolvedInPhoto ?? resolvedOutPhoto ?? null,
             biometric_ref: raw?.biometricRef ?? raw?.biometric_ref ?? null,
             face_match_percentage: raw?.faceMatchPercentage ?? raw?.face_match_percentage ?? (
                 typeof (raw?.biometricRef ?? raw?.biometric_ref) === 'string' && (raw?.biometricRef ?? raw?.biometric_ref).includes('%')

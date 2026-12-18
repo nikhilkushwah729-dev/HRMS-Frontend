@@ -278,7 +278,77 @@ type AttendanceScope = 'self' | 'team' | 'organization' | 'monitoring';
                     <td class="px-4 py-3 text-sm font-semibold text-slate-700 whitespace-nowrap">{{ formatHours(record.netWorkHours ?? record.workHours) }}</td>
                     <td class="px-4 py-3">
                       @let photos = getMarkPhotos(record);
-                      @if (photos.length > 0) {
+                      @if (record.checkInPhoto || record.checkOutPhoto) {
+                        @let inPhoto = getPhotoByType(record, 'in');
+                        @let outPhoto = getPhotoByType(record, 'out');
+                        <div class="flex items-center gap-2">
+                          @if (inPhoto && !isImageBroken(inPhoto.url)) {
+                            <button
+                              type="button"
+                              (click)="openPhotoModalByType(record, 'in')"
+                              [title]="inPhoto.label + ' — Click to view full photo'"
+                              class="group relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs transition-all hover:scale-105 hover:border-sky-400 hover:ring-2 hover:ring-sky-500/20 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                            >
+                              <img
+                                [src]="inPhoto.url"
+                                [alt]="inPhoto.label"
+                                (error)="onImageError(inPhoto.url)"
+                                class="h-full w-full object-cover"
+                              />
+                              <span
+                                class="absolute inset-x-0 bottom-0 bg-emerald-600/90 py-[1px] text-center text-[8px] font-black uppercase tracking-wider text-white leading-tight"
+                              >
+                                IN
+                              </span>
+                            </button>
+                          } @else {
+                            <div
+                              [title]="inPhoto ? 'Time In photo unavailable' : 'Time In mark photo not captured'"
+                              class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400"
+                            >
+                              @if (inPhoto) {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                              } @else {
+                                <span class="text-[10px] font-bold leading-none">—</span>
+                              }
+                              <span class="text-[7px] font-bold uppercase text-emerald-600/80">IN</span>
+                            </div>
+                          }
+
+                          @if (outPhoto && !isImageBroken(outPhoto.url)) {
+                            <button
+                              type="button"
+                              (click)="openPhotoModalByType(record, 'out')"
+                              [title]="outPhoto.label + ' — Click to view full photo'"
+                              class="group relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs transition-all hover:scale-105 hover:border-sky-400 hover:ring-2 hover:ring-sky-500/20 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                            >
+                              <img
+                                [src]="outPhoto.url"
+                                [alt]="outPhoto.label"
+                                (error)="onImageError(outPhoto.url)"
+                                class="h-full w-full object-cover"
+                              />
+                              <span
+                                class="absolute inset-x-0 bottom-0 bg-rose-600/90 py-[1px] text-center text-[8px] font-black uppercase tracking-wider text-white leading-tight"
+                              >
+                                OUT
+                              </span>
+                            </button>
+                          } @else {
+                            <div
+                              [title]="outPhoto ? 'Time Out photo unavailable' : 'Time Out mark photo not captured'"
+                              class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400"
+                            >
+                              @if (outPhoto) {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                              } @else {
+                                <span class="text-[10px] font-bold leading-none">—</span>
+                              }
+                              <span class="text-[7px] font-bold uppercase text-rose-600/80">OUT</span>
+                            </div>
+                          }
+                        </div>
+                      } @else if (photos.length > 0) {
                         <div class="flex items-center gap-2">
                           @for (photo of photos; track photo.type + '-' + photo.url; let idx = $index) {
                             @if (!isImageBroken(photo.url)) {
@@ -822,22 +892,30 @@ export class TeamAttendanceComponent implements OnInit {
       .toLowerCase()
       .replace(/[\s-]+/g, '_');
 
+    const rawSelfie = record?.selfie_url || record?.selfieUrl || null;
+    const rawCheckIn = record?.check_in ?? record?.checkIn ?? record?.checkInTime ?? null;
+    const rawCheckOut = record?.check_out ?? record?.checkOut ?? record?.checkOutTime ?? null;
+    const rawInPhoto = record?.check_in_photo || record?.checkInPhoto || null;
+    const rawOutPhoto = record?.check_out_photo || record?.checkOutPhoto || null;
+    const resolvedInPhoto = rawInPhoto || (!rawCheckOut && !rawOutPhoto ? rawSelfie : null);
+    const resolvedOutPhoto = rawOutPhoto || (rawCheckOut ? rawSelfie : null);
+
     return {
       id: Number(record?.id ?? 0) || employeeId || Date.now(),
       employeeId,
       employeeName: fullName,
       employeeCode: record?.employee_code || record?.employee?.employeeCode || employee?.employeeCode || 'N/A',
       avatar: record?.employee?.avatar || employee?.avatar || null,
-      selfieUrl: record?.selfie_url || record?.selfieUrl || null,
-      checkInPhoto: record?.check_in_photo || record?.checkInPhoto || null,
-      checkOutPhoto: record?.check_out_photo || record?.checkOutPhoto || null,
+      selfieUrl: rawSelfie || resolvedInPhoto || resolvedOutPhoto || null,
+      checkInPhoto: resolvedInPhoto,
+      checkOutPhoto: resolvedOutPhoto,
       faceMatchPercentage: record?.face_match_percentage ?? record?.faceMatchPercentage ?? null,
       department: departmentName,
       designation: designationName,
       shiftName,
       date: normalizedDate,
-      checkIn: record?.check_in ?? record?.checkIn ?? record?.checkInTime ?? null,
-      checkOut: record?.check_out ?? record?.checkOut ?? record?.checkOutTime ?? null,
+      checkIn: rawCheckIn,
+      checkOut: rawCheckOut,
       workHours:
         typeof record?.work_hours === 'number'
           ? record.work_hours
@@ -975,6 +1053,10 @@ export class TeamAttendanceComponent implements OnInit {
     return photos;
   }
 
+  getPhotoByType(record: NormalizedAttendance, type: 'in' | 'out'): TeamAttendanceMarkPhoto | null {
+    return this.getMarkPhotos(record).find((photo) => photo.type === type) ?? null;
+  }
+
   onImageError(url?: string | null): void {
     if (!url) return;
     this.failedImageUrls.update((prev) => {
@@ -994,6 +1076,12 @@ export class TeamAttendanceComponent implements OnInit {
     const safeIndex = photos.length ? Math.max(0, Math.min(index, photos.length - 1)) : 0;
     this.activePreviewIndex.set(safeIndex);
     this.detailModal.set(record);
+  }
+
+  openPhotoModalByType(record: NormalizedAttendance, type: 'in' | 'out'): void {
+    const photos = this.getMarkPhotos(record);
+    const matchedIndex = photos.findIndex((photo) => photo.type === type);
+    this.openPhotoModal(record, matchedIndex >= 0 ? matchedIndex : 0);
   }
 
   closeDetailModal(): void {

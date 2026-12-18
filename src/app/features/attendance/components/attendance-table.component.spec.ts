@@ -207,4 +207,29 @@ describe('AttendanceDataTableComponent (UI Rebuild Spec)', () => {
     expect(firstRowCells[2]?.textContent?.trim()).not.toBe('--:--');
     expect(firstRowCells[3]?.textContent?.trim()).not.toBe('--:--');
   });
+
+  it('should display both Time In (IN) and Time Out (OUT) mark photo slots even when only one punch photo exists', () => {
+    const partialPhotoRecord: AttendanceRecord = {
+      ...mockRecords[0],
+      check_in_photo: 'https://example.com/in-only.jpg',
+      check_out_photo: null,
+      selfie_url: 'https://example.com/in-only.jpg',
+    };
+
+    component.records.set([partialPhotoRecord]);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const photoCell = compiled.querySelector('tbody tr:first-child td:last-child');
+    expect(photoCell?.textContent).toContain('IN');
+    expect(photoCell?.textContent).toContain('OUT');
+
+    const buttons = photoCell?.querySelectorAll('button') ?? [];
+    expect(buttons.length).toBe(1);
+    (buttons[0] as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(component.previewState()?.photos.map((p) => p.shortLabel)).toEqual(['IN']);
+    expect(component.previewState()?.activeIndex).toBe(0);
+  });
 });

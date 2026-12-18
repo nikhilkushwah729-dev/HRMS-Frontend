@@ -196,7 +196,79 @@ export interface AttendanceMarkPhoto {
                   </td>
                   <td class="px-5 py-3.5">
                     @let photos = getMarkPhotos(record);
-                    @if (photos.length > 0) {
+                    @if (record.check_in_photo || record.check_out_photo) {
+                      @let inPhoto = getPhotoByType(record, 'in');
+                      @let outPhoto = getPhotoByType(record, 'out');
+                      <div class="flex items-center gap-2">
+                        @if (inPhoto && !isImageBroken(inPhoto.url)) {
+                          <button
+                            type="button"
+                            (click)="openPhotoPreviewByType(record, 'in')"
+                            [title]="inPhoto.label + ' — Click to view full photo'"
+                            class="group relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs transition-all hover:scale-105 hover:border-indigo-400 hover:ring-2 hover:ring-indigo-500/20 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            <img
+                              [src]="inPhoto.url"
+                              [alt]="inPhoto.label"
+                              (error)="onImageError(inPhoto.url)"
+                              class="h-full w-full object-cover"
+                            />
+                            <span
+                              class="absolute inset-x-0 bottom-0 bg-emerald-600/90 text-[8px] font-black uppercase tracking-wider text-white text-center leading-tight py-[1px]"
+                            >
+                              IN
+                            </span>
+                          </button>
+                        } @else {
+                          <div
+                            [title]="inPhoto ? 'Time In photo unavailable' : 'Time In mark photo not captured'"
+                            class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400"
+                          >
+                            @if (inPhoto) {
+                              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                              <span class="sr-only">No photo</span>
+                            } @else {
+                              <span class="text-[10px] font-bold leading-none">—</span>
+                            }
+                            <span class="text-[7px] font-bold uppercase text-emerald-600/80">IN</span>
+                          </div>
+                        }
+
+                        @if (outPhoto && !isImageBroken(outPhoto.url)) {
+                          <button
+                            type="button"
+                            (click)="openPhotoPreviewByType(record, 'out')"
+                            [title]="outPhoto.label + ' — Click to view full photo'"
+                            class="group relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs transition-all hover:scale-105 hover:border-indigo-400 hover:ring-2 hover:ring-indigo-500/20 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            <img
+                              [src]="outPhoto.url"
+                              [alt]="outPhoto.label"
+                              (error)="onImageError(outPhoto.url)"
+                              class="h-full w-full object-cover"
+                            />
+                            <span
+                              class="absolute inset-x-0 bottom-0 bg-rose-600/90 text-[8px] font-black uppercase tracking-wider text-white text-center leading-tight py-[1px]"
+                            >
+                              OUT
+                            </span>
+                          </button>
+                        } @else {
+                          <div
+                            [title]="outPhoto ? 'Time Out photo unavailable' : 'Time Out mark photo not captured'"
+                            class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400"
+                          >
+                            @if (outPhoto) {
+                              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                              <span class="sr-only">No photo</span>
+                            } @else {
+                              <span class="text-[10px] font-bold leading-none">—</span>
+                            }
+                            <span class="text-[7px] font-bold uppercase text-rose-600/80">OUT</span>
+                          </div>
+                        }
+                      </div>
+                    } @else if (photos.length > 0) {
                       <div class="flex items-center gap-2">
                         @for (photo of photos; track photo.type + '-' + photo.url; let idx = $index) {
                           @if (!isImageBroken(photo.url)) {
@@ -229,6 +301,7 @@ export interface AttendanceMarkPhoto {
                               class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400"
                             >
                               <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                              <span class="sr-only">No photo</span>
                               <span class="text-[7px] font-bold uppercase">{{ photo.shortLabel }}</span>
                             </div>
                           }
@@ -605,6 +678,10 @@ export class AttendanceDataTableComponent implements OnInit {
     return photos;
   }
 
+  getPhotoByType(record: AttendanceRecord, type: 'in' | 'out'): AttendanceMarkPhoto | null {
+    return this.getMarkPhotos(record).find((photo) => photo.type === type) ?? null;
+  }
+
   getTimeInImage(record: AttendanceRecord): string | null {
     return record.check_in_photo || record.selfie_url || record.check_out_photo || null;
   }
@@ -632,6 +709,13 @@ export class AttendanceDataTableComponent implements OnInit {
       photos,
       activeIndex: safeIndex,
     });
+  }
+
+  openPhotoPreviewByType(record: AttendanceRecord, type: 'in' | 'out') {
+    const photos = this.getMarkPhotos(record);
+    if (!photos.length) return;
+    const matchedIndex = photos.findIndex((photo) => photo.type === type);
+    this.openPhotoPreview(record, matchedIndex >= 0 ? matchedIndex : 0);
   }
 
   setPreviewPhotoIndex(index: number) {

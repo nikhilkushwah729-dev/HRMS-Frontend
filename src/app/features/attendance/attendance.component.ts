@@ -3761,8 +3761,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         this.startFaceAutoScan();
         return;
       }
-    } else if (this.showCameraModal() && this.isCameraReady()) {
-      const frame = this.captureFrame();
+    } else if (this.showCameraModal() && (this.isCameraReady() || this.capturedPhotoData())) {
+      const frame = this.capturedPhotoData() || (this.isCameraReady() ? this.captureFrame() : null);
       if (frame) {
         this.capturedPhotoData.set(frame);
         payload.selfieUrl = frame;
