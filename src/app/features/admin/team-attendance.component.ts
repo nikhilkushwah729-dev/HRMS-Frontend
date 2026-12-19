@@ -892,11 +892,40 @@ export class TeamAttendanceComponent implements OnInit {
       .toLowerCase()
       .replace(/[\s-]+/g, '_');
 
-    const rawSelfie = record?.selfie_url || record?.selfieUrl || null;
+    let parsedDeviceInfo: Record<string, any> | null = null;
+    if (record?.deviceInfo || record?.device_info) {
+      const rawDev = record?.deviceInfo ?? record?.device_info;
+      if (typeof rawDev === 'string') {
+        try {
+          parsedDeviceInfo = JSON.parse(rawDev);
+        } catch {
+          parsedDeviceInfo = null;
+        }
+      } else if (typeof rawDev === 'object') {
+        parsedDeviceInfo = rawDev;
+      }
+    }
+
+    const rawSelfie =
+      record?.selfie_url ||
+      record?.selfieUrl ||
+      parsedDeviceInfo?.['selfieUrl'] ||
+      parsedDeviceInfo?.['imageUrl'] ||
+      null;
     const rawCheckIn = record?.check_in ?? record?.checkIn ?? record?.checkInTime ?? null;
     const rawCheckOut = record?.check_out ?? record?.checkOut ?? record?.checkOutTime ?? null;
-    const rawInPhoto = record?.check_in_photo || record?.checkInPhoto || null;
-    const rawOutPhoto = record?.check_out_photo || record?.checkOutPhoto || null;
+    const rawInPhoto =
+      record?.check_in_photo ||
+      record?.checkInPhoto ||
+      parsedDeviceInfo?.['checkInPhoto'] ||
+      parsedDeviceInfo?.['check_in_photo'] ||
+      null;
+    const rawOutPhoto =
+      record?.check_out_photo ||
+      record?.checkOutPhoto ||
+      parsedDeviceInfo?.['checkOutPhoto'] ||
+      parsedDeviceInfo?.['check_out_photo'] ||
+      null;
     const resolvedInPhoto = rawInPhoto || (!rawCheckOut && !rawOutPhoto ? rawSelfie : null);
     const resolvedOutPhoto = rawOutPhoto || (rawCheckOut ? rawSelfie : null);
 
