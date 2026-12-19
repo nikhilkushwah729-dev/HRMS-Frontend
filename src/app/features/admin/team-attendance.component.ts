@@ -32,6 +32,7 @@ interface TeamAttendanceMarkPhoto {
 
 interface NormalizedAttendance {
   id: number;
+  recordId: number | null;
   employeeId: number;
   employeeName: string;
   employeeCode: string;
@@ -414,6 +415,14 @@ type AttendanceScope = 'self' | 'team' | 'organization' | 'monitoring';
                           class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-black text-amber-800 transition hover:bg-amber-100">
                           Manual Update
                         </button>
+                        <button
+                          *ngIf="canWithdrawPunch() && record.recordId && (record.checkIn || record.checkOut)"
+                          type="button"
+                          (click)="openWithdrawPunchModal(record)"
+                          class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-700 transition hover:bg-rose-100"
+                        >
+                          Withdraw
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -545,6 +554,134 @@ type AttendanceScope = 'self' | 'team' | 'organization' | 'monitoring';
                 <p class="mt-1 text-sm font-black text-slate-900">{{ record.shiftName }} ({{ record.lateMinutes || 0 }}m)</p>
               </div>
             </div>
+
+            @if (canWithdrawPunch() && record.recordId && (record.checkIn || record.checkOut)) {
+              <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-3">
+                <div class="min-w-0">
+                  <p class="text-xs font-black text-rose-900">Admin Punch Override</p>
+                  <p class="text-[11px] text-rose-700">Withdraw an accidental Time In or Time Out punch for this employee.</p>
+                </div>
+                <button
+                  type="button"
+                  (click)="openWithdrawPunchModal(record)"
+                  class="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-black text-white shadow-xs transition hover:bg-rose-700"
+                >
+                  Withdraw Punch
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Admin Withdraw Time In / Time Out Modal -->
+    @if (withdrawModal(); as modal) {
+      <div
+        class="fixed inset-0 z-[10060] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Withdraw Employee Attendance Punch"
+      >
+        <div class="fixed inset-0" (click)="closeWithdrawPunchModal()"></div>
+        <div class="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div class="border-b border-slate-100 bg-slate-50/80 px-5 py-4">
+            <h3 class="text-base font-black text-slate-900">Withdraw Attendance Punch</h3>
+            <p class="mt-1 text-xs text-slate-500">
+              {{ modal.record.employeeName }} · {{ modal.record.date | date: 'mediumDate' }}
+            </p>
+          </div>
+
+          <div class="space-y-4 p-5">
+            <div class="grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Time In</p>
+                <p class="mt-0.5 font-black text-slate-900">{{ formatPunchTime(modal.record.checkIn) }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Time Out</p>
+                <p class="mt-0.5 font-black text-slate-900">{{ formatPunchTime(modal.record.checkOut) }}</p>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500">Select Punch to Withdraw</p>
+
+              @if (modal.record.checkOut) {
+                <button
+                  type="button"
+                  (click)="setWithdrawPunchType('check_out')"
+                  class="flex w-full items-start justify-between rounded-xl border px-3.5 py-2.5 text-left transition"
+                  [ngClass]="modal.punchType === 'check_out' ? 'border-rose-400 bg-rose-50/70' : 'border-slate-200 hover:bg-slate-50'"
+                >
+                  <div>
+                    <p class="text-xs font-black text-slate-900">Withdraw Time Out Only</p>
+                    <p class="text-[11px] text-slate-500">Resets check-out so employee returns to Clocked-In state.</p>
+                  </div>
+                  <span class="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border-2" [ngClass]="modal.punchType === 'check_out' ? 'border-rose-600 bg-rose-600' : 'border-slate-300'"></span>
+                </button>
+              }
+
+              @if (modal.record.checkIn && !modal.record.checkOut) {
+                <button
+                  type="button"
+                  (click)="setWithdrawPunchType('check_in')"
+                  class="flex w-full items-start justify-between rounded-xl border px-3.5 py-2.5 text-left transition"
+                  [ngClass]="modal.punchType === 'check_in' ? 'border-rose-400 bg-rose-50/70' : 'border-slate-200 hover:bg-slate-50'"
+                >
+                  <div>
+                    <p class="text-xs font-black text-slate-900">Withdraw Time In</p>
+                    <p class="text-[11px] text-slate-500">Clears today's check-in so the employee can punch Time In again.</p>
+                  </div>
+                  <span class="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border-2" [ngClass]="modal.punchType === 'check_in' ? 'border-rose-600 bg-rose-600' : 'border-slate-300'"></span>
+                </button>
+              }
+
+              @if (modal.record.checkOut) {
+                <button
+                  type="button"
+                  (click)="setWithdrawPunchType('both')"
+                  class="flex w-full items-start justify-between rounded-xl border px-3.5 py-2.5 text-left transition"
+                  [ngClass]="modal.punchType === 'both' ? 'border-rose-400 bg-rose-50/70' : 'border-slate-200 hover:bg-slate-50'"
+                >
+                  <div>
+                    <p class="text-xs font-black text-slate-900">Withdraw Both (Time In &amp; Time Out)</p>
+                    <p class="text-[11px] text-slate-500">Removes both punches so the employee can mark attendance fresh.</p>
+                  </div>
+                  <span class="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border-2" [ngClass]="modal.punchType === 'both' ? 'border-rose-600 bg-rose-600' : 'border-slate-300'"></span>
+                </button>
+              }
+            </div>
+
+            <div>
+              <label class="mb-1.5 block text-[11px] font-black uppercase tracking-[0.16em] text-slate-500">Reason (Optional)</label>
+              <input
+                type="text"
+                [ngModel]="modal.reason"
+                (ngModelChange)="setWithdrawReason($event)"
+                placeholder="e.g. Accidental double punch or wrong device"
+                class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 outline-none focus:border-rose-400"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5">
+            <button
+              type="button"
+              (click)="closeWithdrawPunchModal()"
+              [disabled]="withdrawingPunch()"
+              class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              (click)="submitWithdrawPunch()"
+              [disabled]="withdrawingPunch()"
+              class="rounded-lg bg-rose-600 px-4 py-2 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              {{ withdrawingPunch() ? 'Withdrawing...' : 'Confirm Withdraw' }}
+            </button>
           </div>
         </div>
       </div>
@@ -575,9 +712,19 @@ export class TeamAttendanceComponent implements OnInit {
   failedImageUrls = signal<Set<string>>(new Set());
   detailModal = signal<NormalizedAttendance | null>(null);
   activePreviewIndex = signal<number>(0);
+  withdrawModal = signal<{
+    record: NormalizedAttendance;
+    punchType: 'check_in' | 'check_out' | 'both';
+    reason: string;
+  } | null>(null);
+  withdrawingPunch = signal(false);
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
+    if (this.withdrawModal()) {
+      this.closeWithdrawPunchModal();
+      return;
+    }
     if (this.detailModal()) {
       this.closeDetailModal();
     }
@@ -690,6 +837,14 @@ export class TeamAttendanceComponent implements OnInit {
 
   canManualUpdate = computed(() =>
     this.permissionService.hasPermission(this.currentUser, 'attendance.update'),
+  );
+
+  canWithdrawPunch = computed(() =>
+    this.permissionService.hasPermission(this.currentUser, 'attendance.update') &&
+    (this.permissionService.isSuperAdminUser(this.currentUser) ||
+      this.permissionService.isOrganizationAdminUser(this.currentUser) ||
+      this.permissionService.isHrManagerUser(this.currentUser) ||
+      this.permissionService.isAdminUser(this.currentUser)),
   );
 
   ngOnInit(): void {
@@ -929,8 +1084,11 @@ export class TeamAttendanceComponent implements OnInit {
     const resolvedInPhoto = rawInPhoto || (!rawCheckOut && !rawOutPhoto ? rawSelfie : null);
     const resolvedOutPhoto = rawOutPhoto || (rawCheckOut ? rawSelfie : null);
 
+    const parsedRecordId = Number(record?.id ?? 0);
+
     return {
-      id: Number(record?.id ?? 0) || employeeId || Date.now(),
+      id: parsedRecordId || employeeId || Date.now(),
+      recordId: parsedRecordId > 0 ? parsedRecordId : null,
       employeeId,
       employeeName: fullName,
       employeeCode: record?.employee_code || record?.employee?.employeeCode || employee?.employeeCode || 'N/A',
@@ -1133,6 +1291,75 @@ export class TeamAttendanceComponent implements OnInit {
         source: 'attendance-register',
       },
     });
+  }
+
+  openWithdrawPunchModal(record: NormalizedAttendance): void {
+    if (!this.canWithdrawPunch() || !record.recordId || (!record.checkIn && !record.checkOut)) {
+      return;
+    }
+    const defaultType: 'check_in' | 'check_out' | 'both' = record.checkOut ? 'check_out' : 'check_in';
+    this.withdrawModal.set({
+      record,
+      punchType: defaultType,
+      reason: '',
+    });
+  }
+
+  closeWithdrawPunchModal(): void {
+    if (this.withdrawingPunch()) {
+      return;
+    }
+    this.withdrawModal.set(null);
+  }
+
+  setWithdrawPunchType(punchType: 'check_in' | 'check_out' | 'both'): void {
+    const current = this.withdrawModal();
+    if (!current) return;
+    this.withdrawModal.set({
+      ...current,
+      punchType,
+    });
+  }
+
+  setWithdrawReason(reason: string): void {
+    const current = this.withdrawModal();
+    if (!current) return;
+    this.withdrawModal.set({
+      ...current,
+      reason,
+    });
+  }
+
+  submitWithdrawPunch(): void {
+    const current = this.withdrawModal();
+    if (!current || !current.record.recordId || this.withdrawingPunch()) {
+      return;
+    }
+
+    const trimmedReason = current.reason.trim();
+    this.withdrawingPunch.set(true);
+    this.attendanceService
+      .withdrawAdminPunch(current.record.recordId, {
+        punchType: current.punchType,
+        ...(trimmedReason ? { reason: trimmedReason } : {}),
+      })
+      .subscribe({
+        next: (res) => {
+          this.withdrawingPunch.set(false);
+          this.withdrawModal.set(null);
+          if (this.detailModal()?.recordId === current.record.recordId) {
+            this.closeDetailModal();
+          }
+          this.toastService.success(res?.message || 'Attendance punch withdrawn successfully.');
+          this.loadAttendance();
+        },
+        error: (err) => {
+          this.withdrawingPunch.set(false);
+          this.toastService.error(
+            err?.error?.message || 'Unable to withdraw attendance punch.',
+          );
+        },
+      });
   }
 
   exportRegister(): void {

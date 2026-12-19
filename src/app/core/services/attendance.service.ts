@@ -833,6 +833,18 @@ export class AttendanceService {
         );
     }
 
+    withdrawAdminPunch(
+        attendanceId: number,
+        data: {
+            punchType: 'check_in' | 'check_out' | 'both';
+            reason?: string;
+        },
+    ): Observable<any> {
+        return this.http
+            .post<any>(`${this.apiUrl}/attendance/${attendanceId}/withdraw-punch`, data)
+            .pipe(map((res) => res.data || res));
+    }
+
     requestOvertime(data: {
         date: string;
         hours: number;
