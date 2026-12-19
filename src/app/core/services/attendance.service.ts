@@ -7,12 +7,17 @@ import { AuthService } from './auth.service';
 export function formatAttendanceTimeDisplay(value?: string | null): string {
     if (!value) return '--:--';
     const trimmed = String(value).trim();
-    if (!trimmed || trimmed === '--:--') return '--:--';
+    if (!trimmed || trimmed === '--:--' || /invalid/i.test(trimmed) || trimmed === 'NaN') {
+        return '--:--';
+    }
 
-    const timeOnlyMatch = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(trimmed);
+    const timeOnlyMatch = /^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(AM|PM))?$/i.exec(trimmed);
     if (timeOnlyMatch) {
-        const hours = Number(timeOnlyMatch[1]);
+        let hours = Number(timeOnlyMatch[1]);
         const minutes = Number(timeOnlyMatch[2]);
+        const meridiem = timeOnlyMatch[3]?.toUpperCase();
+        if (meridiem === 'PM' && hours < 12) hours += 12;
+        if (meridiem === 'AM' && hours === 12) hours = 0;
         if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
             const sample = new Date(2000, 0, 1, hours, minutes, 0);
             return sample.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -27,7 +32,7 @@ export function formatAttendanceTimeDisplay(value?: string | null): string {
         return parsed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }
 
-    return trimmed;
+    return '--:--';
 }
 
 export interface AttendanceRecord {

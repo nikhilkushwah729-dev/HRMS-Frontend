@@ -20,6 +20,7 @@ import {
   AttendanceStats,
   BreakRecord,
   GeoFenceZone,
+  formatAttendanceTimeDisplay,
 } from '../../core/services/attendance.service';
 import { LeaveService, LeaveRequest } from '../../core/services/leave.service';
 import { FaceRecognitionService } from '../../core/services/face-recognition.service';
@@ -263,10 +264,10 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                   <!-- Status Chip -->
                   <span *ngIf="todayAttendance()?.is_clocked_in && !todayAttendance()?.is_clocked_out" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/25 px-3 py-1.5 text-xs font-bold text-emerald-300">
                     <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Clocked In at {{ todayAttendance()?.check_in | date:'shortTime' }}
+                    Clocked In at {{ formatSafeTime(todayAttendance()?.check_in) }}
                   </span>
                   <span *ngIf="todayAttendance()?.is_clocked_out" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/25 px-3 py-1.5 text-xs font-bold text-sky-200">
-                    ✓ Completed (Time Out {{ todayAttendance()?.check_out | date:'shortTime' }})
+                    ✓ Completed (Time Out {{ formatSafeTime(todayAttendance()?.check_out) }})
                   </span>
                   <span *ngIf="!todayAttendance()?.is_clocked_in" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/25 px-3 py-1.5 text-xs font-bold text-amber-200">
                     ○ Ready For Time In
@@ -452,11 +453,11 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
               <div class="mt-4 space-y-3">
                 <div class="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-3">
                   <span class="text-sm font-semibold text-slate-500">Time In</span>
-                  <span class="min-w-0 break-words text-right text-sm font-black text-slate-900">{{ todayAttendance()?.check_in ? (todayAttendance()?.check_in | date:'shortTime') : '--:--' }}</span>
+                  <span class="min-w-0 break-words text-right text-sm font-black text-slate-900">{{ formatSafeTime(todayAttendance()?.check_in) }}</span>
                 </div>
                 <div class="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-3">
                   <span class="text-sm font-semibold text-slate-500">Time Out</span>
-                  <span class="min-w-0 break-words text-right text-sm font-black text-slate-900">{{ todayAttendance()?.check_out ? (todayAttendance()?.check_out | date:'shortTime') : '--:--' }}</span>
+                  <span class="min-w-0 break-words text-right text-sm font-black text-slate-900">{{ formatSafeTime(todayAttendance()?.check_out) }}</span>
                 </div>
                 <div class="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-3">
                   <span class="text-sm font-semibold text-slate-500">Break time</span>
@@ -890,9 +891,9 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                 <div class="min-w-0">
                   <p class="text-sm font-bold text-slate-900">{{ record.date | date:'mediumDate' }}</p>
                   <p class="mt-1 break-words text-xs text-slate-500">
-                    In {{ record.check_in ? (record.check_in | date:'shortTime') : '--:--' }}
+                    In {{ formatSafeTime(record.check_in) }}
                     <span class="px-1.5">•</span>
-                    Out {{ record.check_out ? (record.check_out | date:'shortTime') : '--:--' }}
+                    Out {{ formatSafeTime(record.check_out) }}
                   </p>
                 </div>
                 <span
@@ -2163,6 +2164,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   private autoOpenPunchModalConsumed = false;
 
   private cameraStream: MediaStream | null = null;
+  private lastPunchCoords: { lat: number; lng: number; at: number } | null = null;
   private currentUser: User | null = null;
   workspaceMode = signal<'self' | 'admin'>('self');
   isSelfServiceWorkspace = computed(() => this.workspaceMode() === 'self');
@@ -3632,19 +3634,30 @@ export class AttendanceComponent implements OnInit, OnDestroy {
       }
     }
 
-    try {
-      const position = await new Promise<GeolocationPosition>(
-        (resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            timeout: 10000,
-          });
-        },
-      );
-      payload.latitude = position.coords.latitude;
-      payload.longitude = position.coords.longitude;
-    } catch (e) {
-      payload.latitude = 0;
-      payload.longitude = 0;
+    if (this.lastPunchCoords && Date.now() - this.lastPunchCoords.at < 60_000) {
+      payload.latitude = this.lastPunchCoords.lat;
+      payload.longitude = this.lastPunchCoords.lng;
+    } else {
+      try {
+        const position = await new Promise<GeolocationPosition>(
+          (resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              timeout: 3500,
+              maximumAge: 60000,
+            });
+          },
+        );
+        payload.latitude = position.coords.latitude;
+        payload.longitude = position.coords.longitude;
+        this.lastPunchCoords = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          at: Date.now(),
+        };
+      } catch (e) {
+        payload.latitude = this.lastPunchCoords?.lat ?? 0;
+        payload.longitude = this.lastPunchCoords?.lng ?? 0;
+      }
     }
 
     if (action === 'in' && this.selectedShiftId()) {
@@ -3808,15 +3821,23 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         setTimeout(() => this.closeCameraModal(), 1800);
       },
       error: (err) => {
-        this.toastService.error(
-          err.error?.message || 'Failed to process attendance',
-        );
+        const message = String(err?.error?.message || err?.message || 'Failed to process attendance');
+        this.toastService.error(message);
         this.processing.set(false);
         this.capturedPhotoData.set(null);
         this.faceConfirmationReady.set(false);
         this.faceAutoTriggered = false;
         this.facePresenceStreak.set(0);
         this.faceTurnAway = false;
+        this.refreshData();
+
+        if (/already checked in|already completed/i.test(message)) {
+          this.stopFaceAutoScan();
+          this.stopCamera();
+          this.closeCameraModal();
+          return;
+        }
+
         if (this.checkInMode() === 'face') {
           this.faceScanStatus.set('Retrying face capture...');
           this.startFaceAutoScan();
@@ -4044,6 +4065,10 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     }
   }
 
+  formatSafeTime(value?: string | null): string {
+    return formatAttendanceTimeDisplay(value);
+  }
+
   async requestPunchLocationPreview(): Promise<void> {
     this.punchLocationAvailability.set('checking');
     this.punchLocationLabel.set('Checking your current location...');
@@ -4055,18 +4080,30 @@ export class AttendanceComponent implements OnInit, OnDestroy {
     try {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
-          timeout: 10000,
+          timeout: 6000,
+          maximumAge: 60000,
           enableHighAccuracy: true,
         });
       });
 
-      const lat = Number(position.coords.latitude.toFixed(5));
-      const lng = Number(position.coords.longitude.toFixed(5));
+      const rawLat = position.coords.latitude;
+      const rawLng = position.coords.longitude;
+      this.lastPunchCoords = {
+        lat: rawLat,
+        lng: rawLng,
+        at: Date.now(),
+      };
+      const lat = Number(rawLat.toFixed(5));
+      const lng = Number(rawLng.toFixed(5));
       this.punchLocationAvailability.set('ready');
       this.punchLocationCoords.set(
         `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
       );
-      this.punchLocationAddress.set(await this.resolvePunchLocationAddress(lat, lng));
+      void this.resolvePunchLocationAddress(lat, lng).then((resolvedAddress) => {
+        if (resolvedAddress && this.showCameraModal()) {
+          this.punchLocationAddress.set(resolvedAddress);
+        }
+      });
 
       const validation =
         (await this.resolveAssignedGeofenceValidation(lat, lng)) ??
@@ -4143,10 +4180,13 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   }
 
   private async resolvePunchLocationAddress(lat: number, lng: number): Promise<string> {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 3000) : null;
     try {
       const response = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
         {
+          signal: controller?.signal,
           headers: {
             Accept: 'application/json',
           },
@@ -4173,6 +4213,10 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         .join(', ');
     } catch {
       return '';
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
     }
   }
 
