@@ -143,8 +143,41 @@ export const routes: Routes = [
       {
         path: 'self-service/attendance',
         loadComponent: () =>
-          import('@features/attendance/attendance.component').then(
-            (m) => m.AttendanceComponent,
+          import('./features/self-service/attendance/my-attendance.component').then(
+            (m) => m.MyAttendanceComponent,
+          ),
+        data: {
+          permission: 'attendance.view',
+          attendanceMode: 'self',
+        },
+      },
+      {
+        path: 'self-service/attendance/request-regularization',
+        loadComponent: () =>
+          import('./features/self-service/attendance/self-regularization.component').then(
+            (m) => m.SelfRegularizationComponent,
+          ),
+        data: {
+          permission: 'attendance.view',
+          attendanceMode: 'self',
+        },
+      },
+      {
+        path: 'self-service/attendance/my-overtime',
+        loadComponent: () =>
+          import('./features/self-service/attendance/self-overtime.component').then(
+            (m) => m.SelfOvertimeComponent,
+          ),
+        data: {
+          permission: 'attendance.view',
+          attendanceMode: 'self',
+        },
+      },
+      {
+        path: 'self-service/attendance/shift-change',
+        loadComponent: () =>
+          import('./features/self-service/attendance/self-shift-change.component').then(
+            (m) => m.SelfShiftChangeComponent,
           ),
         data: {
           permission: 'attendance.view',
