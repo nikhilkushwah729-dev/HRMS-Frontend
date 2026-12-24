@@ -2724,7 +2724,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   canAccessShiftPlannerWorkspace(): boolean {
     return (
-      this.organizationService.isModuleEnabled('shiftplanner') &&
+      (this.organizationService.isModuleEnabled('shiftplanner') ||
+        this.organizationService.isModuleEnabled('attendance')) &&
       ((this.hasRawPermission('module443_view') && this.hasRawPermission('module443_UserView')) ||
         (this.hasRawPermission('module508_view') && this.hasRawPermission('module508_UserView')) ||
         this.permissionService.canAccessRoute(this.currentUser, '/attendance/workspace'))

@@ -779,7 +779,7 @@ export class AddOnsComponent implements OnInit {
       payroll_management: '/payroll',
       geofence: '/attendance?view=geofence',
       'employee-tracking': '/attendance?view=tracking',
-      'shift-planner': '/attendance?view=shift-planner',
+      'shift-planner': '/attendance/workspace?view=shift-planner',
       'manage-clients': '/visit-management',
       'track-visit': '/visit-management',
       'face-recognition': '/face-registration',

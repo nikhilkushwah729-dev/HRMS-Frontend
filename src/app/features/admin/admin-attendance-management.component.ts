@@ -135,9 +135,9 @@ export class AdminAttendanceManagementComponent {
     },
     {
       kicker: 'Operations',
-      title: 'Advanced Workspace',
-      description: 'Open admin attendance workspace for shift planner, tracking, and operational tools.',
-      route: '/attendance/workspace',
+      title: 'Shift Planner & Roster',
+      description: 'Assign shifts to selected employees or update the entire active organization in one click.',
+      route: '/attendance/workspace?view=shift-planner',
     },
     {
       kicker: 'Policy',
