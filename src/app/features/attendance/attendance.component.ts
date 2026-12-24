@@ -1387,6 +1387,7 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
             </div>
           </div>
         </div>
+        </div>
       </div>
 
       <!-- Tracking View -->
@@ -1457,8 +1458,6 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
           <app-attendance-table [adminMode]="false"></app-attendance-table>
         </div>
       </section>
-
-    </div>
 
     <!-- Mark Attendance Modal -->
     <div
