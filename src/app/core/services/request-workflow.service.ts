@@ -109,6 +109,7 @@ export interface RequestCreatePayload {
   priority?: RequestPriority;
   attachments?: RequestAttachment[];
   status?: Extract<RequestStatus, 'draft' | 'pending'>;
+  meta?: Record<string, any> | null;
 }
 
 export interface RequestFilter {
@@ -817,6 +818,7 @@ export class RequestWorkflowService {
           attachmentBase64: this.extractAttachmentBase64(payload),
           approverEmployeeId:
             Number(user?.reportingManagerId ?? user?.managerId ?? 0) || null,
+          ...(payload.meta ? { meta: payload.meta } : {}),
         })
         .pipe(
           map((res) => this.normalizeRequest(res?.data ?? res)),

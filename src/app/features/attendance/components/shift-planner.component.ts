@@ -8,7 +8,7 @@ import {
   Validators,
   FormArray,
 } from '@angular/forms';
-import { AttendanceService } from '../../../core/services/attendance.service';
+import { AttendanceService, formatAttendanceTimeDisplay } from '../../../core/services/attendance.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
@@ -40,14 +40,6 @@ interface ShiftAssignment {
     <div
       class="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500"
     >
-      <div class="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        <p class="font-semibold">Shift Planner backend pending</p>
-        <p class="mt-1">
-          Shift roster assignment endpoints are not available in the current backend yet.
-          This screen stays visible for planning context, but save, delete, search, and import actions are disabled for launch safety.
-        </p>
-      </div>
-
       <!-- Tabs for Planner Modes -->
       <div
         class="flex items-center gap-4 bg-white p-1 rounded-md border border-slate-200 w-fit"
@@ -196,12 +188,33 @@ interface ShiftAssignment {
               </h3>
 
               <div class="space-y-4">
+                <label
+                  class="flex items-start gap-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-3 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    [checked]="applyToEntireOrg()"
+                    (change)="toggleApplyToEntireOrg($event)"
+                    class="mt-0.5 h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <div>
+                    <p class="text-xs font-black text-emerald-900">
+                      Apply to entire active organization
+                    </p>
+                    <p class="mt-0.5 text-[11px] text-emerald-800/80">
+                      Updates shift for all active employees in one click.
+                    </p>
+                  </div>
+                </label>
+
                 <div class="relative">
                   <input
                     type="text"
                     placeholder="Filter employees..."
-                    [(ngModel)]="empFilter"
-                    class="app-field pl-9 !py-2 text-sm"
+                    [ngModel]="empFilter()"
+                    (ngModelChange)="empFilter.set($event)"
+                    [disabled]="applyToEntireOrg()"
+                    class="app-field pl-9 !py-2 text-sm disabled:opacity-50"
                   />
                   <svg
                     class="absolute left-3 top-2.5 w-4 h-4 text-slate-400"
@@ -218,7 +231,30 @@ interface ShiftAssignment {
                   </svg>
                 </div>
 
-                <div class="max-h-64 overflow-y-auto space-y-2 pr-2">
+                <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    (click)="selectAllFilteredEmployees()"
+                    [disabled]="applyToEntireOrg() || filteredEmployees().length === 0"
+                    class="text-emerald-700 hover:underline disabled:opacity-40"
+                  >
+                    Select all ({{ filteredEmployees().length }})
+                  </button>
+                  <button
+                    type="button"
+                    (click)="clearSelectedEmployees()"
+                    [disabled]="!applyToEntireOrg() && selectedEmployeeIds().size === 0"
+                    class="text-rose-500 hover:underline disabled:opacity-40"
+                  >
+                    Clear All
+                  </button>
+                </div>
+
+                <div
+                  class="max-h-64 overflow-y-auto space-y-2 pr-2"
+                  [class.opacity-50]="applyToEntireOrg()"
+                  [class.pointer-events-none]="applyToEntireOrg()"
+                >
                   @for (emp of filteredEmployees(); track emp.id) {
                     <label
                       class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
@@ -240,15 +276,13 @@ interface ShiftAssignment {
                 <div
                   class="pt-4 border-t border-slate-100 flex justify-between items-center"
                 >
-                  <span class="text-xs font-bold text-slate-400"
-                    >{{ selectedEmployeeIds().size }} selected</span
-                  >
-                  <button
-                    (click)="selectedEmployeeIds().clear()"
-                    class="text-xs font-bold text-rose-500 hover:underline"
-                  >
-                    Clear All
-                  </button>
+                  <span class="text-xs font-bold text-slate-500">
+                    {{
+                      applyToEntireOrg()
+                        ? 'All active employees selected'
+                        : selectedEmployeeIds().size + ' selected'
+                    }}
+                  </span>
                 </div>
               </div>
             </div>
@@ -382,13 +416,16 @@ interface ShiftAssignment {
                       <div class="flex flex-col gap-1.5">
                         <label
                           class="text-[10px] font-black text-slate-400 uppercase tracking-widest"
-                          >To Date</label
+                          >To Date (Optional)</label
                         >
                         <input
                           type="date"
                           formControlName="to"
                           class="app-field !py-2 text-sm"
                         />
+                        <span class="text-[10px] text-slate-400">
+                          Leave empty for permanent / ongoing shift change.
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -431,12 +468,12 @@ interface ShiftAssignment {
                     [disabled]="
                       !plannerApiAvailable() ||
                       rosterForm.invalid ||
-                      selectedEmployeeIds().size === 0 ||
+                      (!applyToEntireOrg() && selectedEmployeeIds().size === 0) ||
                       processing()
                     "
                     class="flex-1 sm:flex-none px-8 py-2.5 bg-slate-900 text-white rounded-md text-sm font-black hover:bg-slate-800 shadow-xl shadow-slate-900/10 disabled:opacity-50 transition-all"
                   >
-                    {{ processing() ? 'Processing...' : 'Assign Roster' }}
+                    {{ processing() ? 'Processing...' : applyToEntireOrg() ? 'Assign to Entire Org' : 'Assign Roster' }}
                   </button>
                 </div>
               </div>
@@ -462,29 +499,31 @@ export class ShiftPlannerComponent implements OnInit {
   private employeeService = inject(EmployeeService);
   private toastService = inject(ToastService);
   private fb = inject(FormBuilder);
-  readonly plannerApiAvailable = signal(false);
+  readonly plannerApiAvailable = signal(true);
 
   plannerMode = signal<'history' | 'manager'>('history');
   history = signal<ShiftAssignment[]>([]);
   employees = signal<any[]>([]);
-  shifts: any[] = [];
+  shifts = signal<any[]>([]);
   selectedEmployeeIds = signal<Set<number>>(new Set());
-  empFilter = '';
+  applyToEntireOrg = signal(false);
+  empFilter = signal('');
   processing = signal(false);
 
-  shiftOptions(): SelectOption[] {
-    return this.shifts.map((s: any) => ({
-      label: `${s.name} (${s.start_time} - ${s.end_time})`,
+  shiftOptions = computed<SelectOption[]>(() =>
+    this.shifts().map((s: any) => ({
+      label: `${s.name} (${formatAttendanceTimeDisplay(s.start_time)} - ${formatAttendanceTimeDisplay(s.end_time)})`,
       value: s.id,
-    }));
-  }
+    })),
+  );
 
   rosterForm: FormGroup = this.fb.group({
     assignedShifts: this.fb.array([]),
   });
 
   filteredEmployees = computed(() => {
-    const filter = this.empFilter.toLowerCase();
+    const filter = this.empFilter().trim().toLowerCase();
+    if (!filter) return this.employees();
     return this.employees().filter(
       (e) =>
         `${e.firstName} ${e.lastName}`.toLowerCase().includes(filter) ||
@@ -499,19 +538,24 @@ export class ShiftPlannerComponent implements OnInit {
     this.addShift(); // Start with one row
   }
 
-  loadHistory() {
-    this.history.set([]);
+  loadHistory(search?: string) {
+    this.attendanceService.getShiftPlannerHistory({ search }).subscribe({
+      next: (res) => this.history.set(Array.isArray(res) ? res : res?.data || []),
+      error: () => this.history.set([]),
+    });
   }
 
   loadEmployees() {
     this.employeeService.getEmployees().subscribe({
-      next: (res) => this.employees.set(res),
+      next: (res) => this.employees.set(res || []),
+      error: () => this.employees.set([]),
     });
   }
 
   loadShifts() {
-    this.attendanceService.getShifts().subscribe({
-      next: (res) => (this.shifts = res),
+    this.attendanceService.getShifts(true).subscribe({
+      next: (res) => this.shifts.set(Array.isArray(res) ? res : []),
+      error: () => this.shifts.set([]),
     });
   }
 
@@ -520,10 +564,11 @@ export class ShiftPlannerComponent implements OnInit {
   }
 
   addShift() {
+    const today = new Date().toISOString().slice(0, 10);
     const shiftGroup = this.fb.group({
       shift: ['', Validators.required],
-      from: ['', Validators.required],
-      to: ['', Validators.required],
+      from: [today, Validators.required],
+      to: [''],
     });
     this.assignedShifts.push(shiftGroup);
   }
@@ -548,32 +593,56 @@ export class ShiftPlannerComponent implements OnInit {
     this.selectedEmployeeIds.set(selected);
   }
 
-  submitRoster() {
-    if (!this.plannerApiAvailable()) {
-      this.toastService.info('Shift planner assignment API is not available yet in the backend.');
-      return;
+  toggleApplyToEntireOrg(event: Event) {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.applyToEntireOrg.set(checked);
+    if (checked) {
+      this.selectedEmployeeIds.set(new Set());
     }
-    if (this.rosterForm.valid && this.selectedEmployeeIds().size > 0) {
+  }
+
+  selectAllFilteredEmployees() {
+    const next = new Set(this.selectedEmployeeIds());
+    for (const emp of this.filteredEmployees()) {
+      next.add(Number(emp.id));
+    }
+    this.selectedEmployeeIds.set(next);
+  }
+
+  clearSelectedEmployees() {
+    this.selectedEmployeeIds.set(new Set());
+    this.applyToEntireOrg.set(false);
+  }
+
+  submitRoster() {
+    const forEntireOrg = this.applyToEntireOrg();
+    if (this.rosterForm.valid && (forEntireOrg || this.selectedEmployeeIds().size > 0)) {
       this.processing.set(true);
       const data = {
-        empList: Array.from(this.selectedEmployeeIds()),
+        applyToAll: forEntireOrg,
+        empList: forEntireOrg ? [] : Array.from(this.selectedEmployeeIds()),
         shiftRotArray: this.assignedShifts.value.map((s: any) => ({
           scheduledate: s.from,
-          scheduledateto: s.to,
+          scheduledateto: s.to || null,
           shiftid: Number(s.shift),
         })),
       };
 
       this.attendanceService.createShiftAssignment(data).subscribe({
-        next: () => {
-          this.toastService.success('Shift roster assigned successfully');
+        next: (res) => {
+          const count = res?.employeeCount ?? this.selectedEmployeeIds().size;
+          this.toastService.success(
+            forEntireOrg
+              ? `Shift updated for entire active organization (${count} employee(s))`
+              : `Shift roster assigned to ${count} employee(s) successfully`,
+          );
           this.processing.set(false);
           this.resetForm();
           this.plannerMode.set('history');
           this.loadHistory();
         },
-        error: () => {
-          this.toastService.error('Failed to assign shift roster');
+        error: (err) => {
+          this.toastService.error(err?.error?.message || 'Failed to assign shift roster');
           this.processing.set(false);
         },
       });
@@ -581,15 +650,14 @@ export class ShiftPlannerComponent implements OnInit {
   }
 
   deleteAssignment(id: number) {
-    if (!this.plannerApiAvailable()) {
-      this.toastService.info('Shift planner assignment API is not available yet in the backend.');
-      return;
-    }
     if (confirm('Are you sure you want to delete this shift assignment?')) {
       this.attendanceService.deleteShiftAssignment(id).subscribe({
         next: () => {
           this.toastService.success('Assignment deleted');
           this.loadHistory();
+        },
+        error: (err) => {
+          this.toastService.error(err?.error?.message || 'Failed to delete assignment');
         },
       });
     }
@@ -602,32 +670,18 @@ export class ShiftPlannerComponent implements OnInit {
     }
     this.addShift();
     this.selectedEmployeeIds.set(new Set());
+    this.applyToEntireOrg.set(false);
   }
 
   onSearch(event: any) {
-    if (!this.plannerApiAvailable()) {
-      return;
-    }
-    const query = event.target.value;
-    this.attendanceService.getShiftPlannerHistory({ search: query }).subscribe({
-      next: (res) => this.history.set(res.data || res),
-    });
+    const query = String(event?.target?.value ?? '').trim();
+    this.loadHistory(query || undefined);
   }
 
   onFileImport(event: any) {
-    if (!this.plannerApiAvailable()) {
-      this.toastService.info('Shift planner import API is not available yet in the backend.');
-      return;
-    }
-    const file = event.target.files[0];
-    if (file) {
-      this.attendanceService.importShiftPlanner(file).subscribe({
-        next: () => {
-          this.toastService.success('Shifts imported successfully');
-          this.loadHistory();
-        },
-        error: () => this.toastService.error('Import failed'),
-      });
+    this.toastService.info('Use "Apply to entire active organization" to update shifts in bulk. CSV import endpoint is coming soon.');
+    if (event?.target) {
+      event.target.value = '';
     }
   }
 }

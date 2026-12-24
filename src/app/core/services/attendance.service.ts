@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, Subject, catchError, map, of, shareReplay } from 'rxjs';
+import { Observable, Subject, catchError, map, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
@@ -293,17 +293,23 @@ export class AttendanceService {
         const end = raw?.end_time ?? raw?.endTime ?? raw?.timeOut ?? '18:00';
         const workingHoursRaw = raw?.working_hours ?? raw?.workingHours;
 
+        const activeRaw = raw?.is_active ?? raw?.isActive;
+        const isActive =
+            activeRaw === undefined || activeRaw === null
+                ? true
+                : activeRaw !== false && activeRaw !== 0 && String(activeRaw).toLowerCase() !== '0' && String(activeRaw).toLowerCase() !== 'false';
+
         return {
             id: Number(raw?.id ?? Date.now()),
-            name: raw?.name ?? raw?.shiftName ?? 'General Shift',
+            name: raw?.name ?? raw?.shift_name ?? raw?.shiftName ?? 'General Shift',
             start_time: String(start),
             end_time: String(end),
-            grace_time: Number(raw?.grace_time ?? raw?.graceTime ?? 0),
+            grace_time: Number(raw?.grace_time ?? raw?.graceMinutes ?? raw?.grace_minutes ?? raw?.graceTime ?? 0),
             working_hours: Number(
                 workingHoursRaw ?? this.calculateWorkingHours(String(start), String(end))
             ),
             shift_type: raw?.shift_type ?? raw?.shiftType ?? (String(start).toLowerCase() === 'flexible' ? 'Flexi' : 'Fixed'),
-            is_active: Boolean(raw?.is_active ?? raw?.isActive ?? true)
+            is_active: isActive
         };
     }
 
@@ -1120,10 +1126,26 @@ export class AttendanceService {
         this.shiftsCacheAt = Date.now();
         this.shiftsCache$ = this.http.get<any>(`${this.apiUrl}/attendance/shifts`).pipe(
             map((res) => {
-                const shifts = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+                const shifts = Array.isArray(res?.data)
+                    ? res.data
+                    : Array.isArray(res?.data?.shifts)
+                        ? res.data.shifts
+                        : Array.isArray(res?.shifts)
+                            ? res.shifts
+                            : Array.isArray(res)
+                                ? res
+                                : [];
                 return shifts.map((shift: any) => this.normalizeShift(shift));
             }),
-            catchError(() => of(localShifts)),
+            tap((shifts) => {
+                if (shifts.length === 0) {
+                    this.clearShiftsCache();
+                }
+            }),
+            catchError(() => {
+                this.clearShiftsCache();
+                return of(localShifts);
+            }),
             shareReplay(1)
         );
         return this.shiftsCache$;
@@ -1164,6 +1186,7 @@ export class AttendanceService {
         search?: string;
         fromDate?: string;
         toDate?: string;
+        employeeId?: number;
     }): Observable<any> {
         let httpParams = new HttpParams();
         if (params.start !== undefined) httpParams = httpParams.set('start', params.start.toString());
@@ -1171,6 +1194,7 @@ export class AttendanceService {
         if (params.search) httpParams = httpParams.set('search', params.search);
         if (params.fromDate) httpParams = httpParams.set('from_date', params.fromDate);
         if (params.toDate) httpParams = httpParams.set('to_date', params.toDate);
+        if (params.employeeId) httpParams = httpParams.set('employee_id', params.employeeId.toString());
 
         return this.http.get<any>(`${this.apiUrl}/attendance/shift-planner`, { params: httpParams }).pipe(
             map((res) => res.data || res)
@@ -1178,10 +1202,11 @@ export class AttendanceService {
     }
 
     createShiftAssignment(data: {
-        empList: number[];
+        empList?: number[];
+        applyToAll?: boolean;
         shiftRotArray: Array<{
             scheduledate: string;
-            scheduledateto: string;
+            scheduledateto?: string | null;
             shiftid: number;
         }>;
     }): Observable<any> {

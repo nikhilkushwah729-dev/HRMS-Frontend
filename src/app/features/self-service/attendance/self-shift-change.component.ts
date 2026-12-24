@@ -5,6 +5,7 @@ import {
   AttendanceRecord,
   AttendanceService,
   AttendanceShift,
+  formatAttendanceTimeDisplay,
 } from '../../../core/services/attendance.service';
 import {
   RequestRecord,
@@ -78,8 +79,8 @@ import {
                 <div>
                   <label class="mb-1.5 block text-xs font-bold text-slate-700">Shift Change Type <span class="text-rose-500">*</span></label>
                   <select
-                    [(ngModel)]="shiftType"
-                    (ngModelChange)="onShiftTypeChange()"
+                    [ngModel]="shiftType()"
+                    (ngModelChange)="onShiftTypeChange($event)"
                     name="shiftType"
                     required
                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
@@ -87,25 +88,49 @@ import {
                     <option value="">All Shift Types</option>
                     <option value="Fixed">Fixed</option>
                     <option value="Flexi">Flexi</option>
+                    <option value="Rotational">Rotational</option>
                     <option value="Split">Split</option>
                   </select>
                 </div>
 
                 <div>
-                  <label class="mb-1.5 block text-xs font-bold text-slate-700">Select Shift <span class="text-rose-500">*</span></label>
+                  <div class="mb-1.5 flex items-center justify-between gap-2">
+                    <label class="block text-xs font-bold text-slate-700">Select Shift <span class="text-rose-500">*</span></label>
+                    <button
+                      type="button"
+                      (click)="loadShifts(true)"
+                      [disabled]="loadingShifts()"
+                      class="text-[11px] font-bold text-emerald-700 transition hover:text-emerald-800 disabled:opacity-50"
+                    >
+                      {{ loadingShifts() ? 'Loading...' : 'Refresh shifts' }}
+                    </button>
+                  </div>
                   <select
-                    [(ngModel)]="selectedShiftId"
+                    [ngModel]="selectedShiftId()"
+                    (ngModelChange)="selectedShiftId.set($event)"
                     name="selectedShiftId"
                     required
-                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    [disabled]="loadingShifts() || filteredShifts().length === 0"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
                   >
-                    <option [ngValue]="null">Choose target shift</option>
+                    <option [ngValue]="null">
+                      {{ loadingShifts() ? 'Loading shifts...' : 'Choose target shift' }}
+                    </option>
                     @for (shift of filteredShifts(); track shift.id) {
                       <option [ngValue]="shift.id">
-                        {{ shift.name }} ({{ shift.start_time }} – {{ shift.end_time }})
+                        {{ shift.name }} ({{ formatShiftTime(shift.start_time) }} – {{ formatShiftTime(shift.end_time) }})
                       </option>
                     }
                   </select>
+                  @if (usingDefaultShifts()) {
+                    <p class="mt-1.5 text-[11px] font-medium text-amber-700">
+                      Showing default shift timings because no shifts are configured in Settings → Attendance → Shifts yet.
+                    </p>
+                  } @else if (showingAllFallbackForType()) {
+                    <p class="mt-1.5 text-[11px] font-medium text-slate-500">
+                      No {{ shiftType() }} shifts found; showing all available shifts.
+                    </p>
+                  }
                 </div>
 
                 <div>
@@ -136,7 +161,7 @@ import {
 
                 <button
                   type="submit"
-                  [disabled]="submitting() || !selectedShiftId || !remarks.trim()"
+                  [disabled]="submitting() || !selectedShiftId() || !remarks.trim()"
                   class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                 >
                   {{ submitting() ? 'Submitting...' : 'Submit Request' }}
@@ -221,13 +246,34 @@ export class SelfShiftChangeComponent implements OnInit {
 
   readonly selectedIso = signal<string | null>(toLocalIsoDate(new Date()));
   readonly calendarLoading = signal(true);
+  readonly loadingShifts = signal(true);
   readonly loadingRequests = signal(true);
   readonly submitting = signal(false);
 
-  shiftType = '';
-  selectedShiftId: number | null = null;
+  readonly shiftType = signal('');
+  readonly selectedShiftId = signal<number | null>(null);
   reasonCode = 'Personal / Schedule Adjustment';
   remarks = '';
+
+  private readonly defaultShifts: AttendanceShift[] = [
+    { id: 9001, name: 'General Shift', start_time: '09:00', end_time: '18:00', grace_time: 15, working_hours: 9, shift_type: 'Fixed', is_active: true },
+    { id: 9002, name: 'Morning Shift', start_time: '06:00', end_time: '14:00', grace_time: 10, working_hours: 8, shift_type: 'Fixed', is_active: true },
+    { id: 9003, name: 'Evening Shift', start_time: '14:00', end_time: '22:00', grace_time: 15, working_hours: 8, shift_type: 'Fixed', is_active: true },
+    { id: 9004, name: 'Night Shift', start_time: '20:00', end_time: '05:00', grace_time: 20, working_hours: 9, shift_type: 'Fixed', is_active: true },
+  ];
+
+  readonly usingDefaultShifts = computed(
+    () => !this.loadingShifts() && this.shifts().length === 0,
+  );
+
+  private readonly availableShifts = computed<AttendanceShift[]>(() => {
+    const serverShifts = this.shifts();
+    if (serverShifts.length === 0) {
+      return this.loadingShifts() ? [] : this.defaultShifts;
+    }
+    const active = serverShifts.filter((s) => s.is_active !== false);
+    return active.length > 0 ? active : serverShifts;
+  });
 
   readonly reasonOptions = [
     'Personal / Schedule Adjustment',
@@ -242,12 +288,20 @@ export class SelfShiftChangeComponent implements OnInit {
     this.monthCursor().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
   );
 
+  readonly showingAllFallbackForType = computed(() => {
+    const type = this.shiftType().trim().toLowerCase();
+    if (!type) return false;
+    const pool = this.availableShifts();
+    if (pool.length === 0) return false;
+    return !pool.some((s) => String(s.shift_type || '').toLowerCase().includes(type));
+  });
+
   readonly filteredShifts = computed(() => {
-    const type = this.shiftType.trim().toLowerCase();
-    const active = this.shifts().filter((s) => s.is_active !== false);
-    if (!type) return active;
-    const matched = active.filter((s) => String(s.shift_type || '').toLowerCase().includes(type));
-    return matched.length > 0 ? matched : active;
+    const type = this.shiftType().trim().toLowerCase();
+    const pool = this.availableShifts();
+    if (!type) return pool;
+    const matched = pool.filter((s) => String(s.shift_type || '').toLowerCase().includes(type));
+    return matched.length > 0 ? matched : pool;
   });
 
   readonly calendarCells = computed(() =>
@@ -262,11 +316,7 @@ export class SelfShiftChangeComponent implements OnInit {
   ngOnInit(): void {
     this.loadMonthData();
     this.loadShiftRequests();
-
-    this.attendanceService.getShifts().subscribe({
-      next: (shifts) => this.shifts.set(Array.isArray(shifts) ? shifts : []),
-      error: () => this.shifts.set([]),
-    });
+    this.loadShifts(true);
 
     this.leaveService.getLeaveHistory().subscribe({
       next: (data) => this.leaves.set(Array.isArray(data) ? data : []),
@@ -342,17 +392,47 @@ export class SelfShiftChangeComponent implements OnInit {
     this.selectedIso.set(cell.iso);
   }
 
-  onShiftTypeChange(): void {
-    this.selectedShiftId = null;
+  loadShifts(forceRefresh = false): void {
+    this.loadingShifts.set(true);
+    this.attendanceService.getShifts(forceRefresh).subscribe({
+      next: (shifts) => {
+        this.shifts.set(Array.isArray(shifts) ? shifts : []);
+        this.loadingShifts.set(false);
+        const currentId = this.selectedShiftId();
+        if (currentId !== null && !this.filteredShifts().some((s) => Number(s.id) === Number(currentId))) {
+          this.selectedShiftId.set(null);
+        }
+      },
+      error: () => {
+        this.shifts.set([]);
+        this.loadingShifts.set(false);
+      },
+    });
+  }
+
+  onShiftTypeChange(value: string): void {
+    this.shiftType.set(String(value || ''));
+    const currentId = this.selectedShiftId();
+    if (currentId !== null && !this.filteredShifts().some((s) => Number(s.id) === Number(currentId))) {
+      this.selectedShiftId.set(null);
+    }
+  }
+
+  formatShiftTime(value?: string | null): string {
+    return formatAttendanceTimeDisplay(value);
   }
 
   submitShiftChange(): void {
     const iso = this.selectedIso();
-    const targetShift = this.shifts().find((s) => Number(s.id) === Number(this.selectedShiftId));
+    const selectedId = this.selectedShiftId();
+    const targetShift = this.filteredShifts().find((s) => Number(s.id) === Number(selectedId));
     if (!iso || !targetShift || !this.remarks.trim()) {
       this.toastService.error('Please select date, shift, and enter a reason.');
       return;
     }
+
+    const startLabel = this.formatShiftTime(targetShift.start_time);
+    const endLabel = this.formatShiftTime(targetShift.end_time);
 
     this.submitting.set(true);
     this.requestService
@@ -360,20 +440,21 @@ export class SelfShiftChangeComponent implements OnInit {
         requestType: 'attendance_regularization',
         title: `Shift Change: ${targetShift.name}`,
         reason: `${this.reasonCode} — ${this.remarks.trim()}`,
-        description: `Requested Shift: ${targetShift.name} (${targetShift.start_time} - ${targetShift.end_time})\nShift Type: ${this.shiftType || targetShift.shift_type || 'Fixed'}\nDate: ${iso}\nReason Code: ${this.reasonCode}\nRemarks: ${this.remarks.trim()}`,
+        description: `Requested Shift: ${targetShift.name} (${startLabel} - ${endLabel})\nShift Type: ${this.shiftType() || targetShift.shift_type || 'Fixed'}\nDate: ${iso}\nReason Code: ${this.reasonCode}\nRemarks: ${this.remarks.trim()}`,
         requestDate: iso,
         startDate: iso,
         endDate: iso,
         startTime: targetShift.start_time,
         endTime: targetShift.end_time,
         status: 'pending',
+        ...(!this.usingDefaultShifts() ? { meta: { shiftId: Number(targetShift.id) } } : {}),
       })
       .subscribe({
         next: () => {
           this.toastService.success('Shift change request submitted successfully.');
           this.submitting.set(false);
           this.remarks = '';
-          this.selectedShiftId = null;
+          this.selectedShiftId.set(null);
           this.loadShiftRequests();
         },
         error: (err) => {

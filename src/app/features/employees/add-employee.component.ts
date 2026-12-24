@@ -13,6 +13,11 @@ import {
   Department,
   Designation,
 } from '../../core/services/organization.service';
+import {
+  AttendanceService,
+  AttendanceShift,
+  formatAttendanceTimeDisplay,
+} from '../../core/services/attendance.service';
 import { ToastService } from '../../core/services/toast.service';
 import { LanguageService } from '../../core/services/language.service';
 import {
@@ -249,7 +254,7 @@ import { FormsModule } from '@angular/forms';
                 formControlName="shiftId"
                 label="Work Shift Timing"
                 placeholder="Select shift timing"
-                [options]="shiftOptions"
+                [options]="shiftOptions()"
               ></app-ui-select-advanced>
 
               <app-ui-select-advanced
@@ -367,6 +372,7 @@ export class AddEmployeeComponent implements OnInit {
   private fb = inject(FormBuilder);
   private employeeService = inject(EmployeeService);
   private orgService = inject(OrganizationService);
+  private attendanceService = inject(AttendanceService);
   private aiAssistant = inject(AiEmployeeAssistantService);
   private toastService = inject(ToastService);
   private languageService = inject(LanguageService);
@@ -380,6 +386,7 @@ export class AddEmployeeComponent implements OnInit {
   orgPrefix = signal<string>('EMP');
   departments = signal<Department[]>([]);
   designations = signal<Designation[]>([]);
+  shifts = signal<AttendanceShift[]>([]);
 
   departmentOptions = computed<SelectOption[]>(() =>
     this.departments().map((d) => ({ label: d.name, value: d.id })),
@@ -402,12 +409,12 @@ export class AddEmployeeComponent implements OnInit {
 
   avatarPreview = signal<string | null>(null);
 
-  shiftOptions: SelectOption[] = [
-    { label: 'General Shift (09:00 AM - 05:00 PM)', value: 1 },
-    { label: 'Evening Shift (02:00 PM - 10:00 PM)', value: 2 },
-    { label: 'Night Shift (10:00 PM - 06:00 AM)', value: 3 },
-    { label: 'Flexible Shift', value: 4 },
-  ];
+  shiftOptions = computed<SelectOption[]>(() =>
+    this.shifts().map((s) => ({
+      label: `${s.name} (${formatAttendanceTimeDisplay(s.start_time)} - ${formatAttendanceTimeDisplay(s.end_time)})`,
+      value: s.id,
+    })),
+  );
 
   employeeForm: FormGroup = this.fb.group({
     firstName: ['', [Validators.required]],
@@ -420,7 +427,7 @@ export class AddEmployeeComponent implements OnInit {
     designationId: [''],
     roleId: [5, [Validators.required]],
     status: ['active', [Validators.required]],
-    shiftId: [1],
+    shiftId: [null],
     avatar: [''],
     joinDate: [''],
     emergencyContact: [''],
@@ -454,6 +461,17 @@ export class AddEmployeeComponent implements OnInit {
     this.orgService.getDesignations().subscribe({
       next: (designations) => this.designations.set(designations),
       error: () => this.designations.set([]),
+    });
+
+    this.attendanceService.getShifts(true).subscribe({
+      next: (shifts) => {
+        const list = Array.isArray(shifts) ? shifts : [];
+        this.shifts.set(list);
+        if (!this.employeeForm.value.shiftId && list.length > 0) {
+          this.employeeForm.patchValue({ shiftId: list[0].id });
+        }
+      },
+      error: () => this.shifts.set([]),
     });
 
     this.orgService.getOrganization().subscribe({
@@ -521,9 +539,24 @@ export class AddEmployeeComponent implements OnInit {
     });
 
     this.employeeService.createEmployee(payload).subscribe({
-      next: () => {
-        this.toastService.success(this.t('employee.createdSuccess'));
-        setTimeout(() => this.router.navigate(['/employees']), 1500);
+      next: (created: any) => {
+        const createdEmployeeId = Number(created?.id ?? created?.data?.id ?? 0);
+        const shiftId = Number(payload['shiftId'] ?? 0);
+        const finish = () => {
+          this.toastService.success(this.t('employee.createdSuccess'));
+          setTimeout(() => this.router.navigate(['/employees']), 1500);
+        };
+        if (createdEmployeeId > 0 && shiftId > 0) {
+          const today = new Date().toISOString().slice(0, 10);
+          this.attendanceService
+            .createShiftAssignment({
+              empList: [createdEmployeeId],
+              shiftRotArray: [{ scheduledate: payload['joinDate'] || today, scheduledateto: null, shiftid: shiftId }],
+            })
+            .subscribe({ next: finish, error: finish });
+        } else {
+          finish();
+        }
       },
       error: (err) => {
         this.loading = false;

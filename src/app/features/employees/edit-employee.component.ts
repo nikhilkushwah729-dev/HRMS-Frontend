@@ -15,7 +15,9 @@ import {
 } from '../../core/services/organization.service';
 import {
   AttendanceService,
+  AttendanceShift,
   GeoFenceZone,
+  formatAttendanceTimeDisplay,
 } from '../../core/services/attendance.service';
 import { ToastService } from '../../core/services/toast.service';
 import {
@@ -213,7 +215,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   formControlName="shiftId"
                   label="Work Shift Timing"
                   placeholder="Select Shift"
-                  [options]="shiftOptions"
+                  [options]="shiftOptions()"
                 ></app-ui-select-advanced>
               </div>
               <div class="flex flex-col gap-2 md:col-span-2">
@@ -508,6 +510,7 @@ export class EditEmployeeComponent implements OnInit {
   geofenceDirty = signal(false);
   departments = signal<Department[]>([]);
   designations = signal<Designation[]>([]);
+  shifts = signal<AttendanceShift[]>([]);
   geofenceZones = signal<GeoFenceZone[]>([]);
 
   departmentOptions = computed<SelectOption[]>(() =>
@@ -548,12 +551,12 @@ export class EditEmployeeComponent implements OnInit {
 
   avatarPreview = signal<string | null>(null);
 
-  shiftOptions: SelectOption[] = [
-    { label: 'General Shift (09:00 AM - 05:00 PM)', value: 1 },
-    { label: 'Evening Shift (02:00 PM - 10:00 PM)', value: 2 },
-    { label: 'Night Shift (10:00 PM - 06:00 AM)', value: 3 },
-    { label: 'Flexible Shift', value: 4 },
-  ];
+  shiftOptions = computed<SelectOption[]>(() =>
+    this.shifts().map((s) => ({
+      label: `${s.name} (${formatAttendanceTimeDisplay(s.start_time)} - ${formatAttendanceTimeDisplay(s.end_time)})`,
+      value: s.id,
+    })),
+  );
 
   employeeForm: FormGroup = this.fb.group({
     firstName: ['', [Validators.required]],
@@ -565,7 +568,7 @@ export class EditEmployeeComponent implements OnInit {
     designationId: [''],
     roleId: [4, [Validators.required]],
     status: ['active', [Validators.required]],
-    shiftId: [1],
+    shiftId: [null],
     avatar: [''],
     joinDate: [''],
     emergencyContact: [''],
@@ -629,6 +632,21 @@ export class EditEmployeeComponent implements OnInit {
       error: () => this.designations.set([]),
     });
 
+    this.attendanceService.getShifts(true).subscribe({
+      next: (shifts) => this.shifts.set(Array.isArray(shifts) ? shifts : []),
+      error: () => this.shifts.set([]),
+    });
+
+    this.attendanceService.getShiftPlannerHistory({ employeeId: this.employeeId }).subscribe({
+      next: (assignments) => {
+        const list = Array.isArray(assignments) ? assignments : assignments?.data || [];
+        if (list.length > 0 && list[0]?.shiftId) {
+          this.employeeForm.patchValue({ shiftId: Number(list[0].shiftId) });
+        }
+      },
+      error: () => {},
+    });
+
     this.attendanceService.getGeoFenceZones().subscribe({
       next: (zones) => this.geofenceZones.set(zones),
       error: () => this.geofenceZones.set([]),
@@ -649,7 +667,7 @@ export class EditEmployeeComponent implements OnInit {
           designationId: employee.designationId,
           roleId: employee.roleId,
           status: employee.status,
-          shiftId: employee.shiftId || 1,
+          shiftId: employee.shiftId || this.employeeForm.value.shiftId || null,
           avatar: employee.avatar || '',
           joinDate: employee.joinDate
             ? String(employee.joinDate).split('T')[0]
@@ -759,22 +777,33 @@ export class EditEmployeeComponent implements OnInit {
 
     this.employeeService.updateEmployee(this.employeeId, payload).subscribe({
       next: () => {
+        const shiftId = Number(payload['shiftId'] ?? 0);
+        const finish = () => {
+          this.toastService.success('Employee updated successfully!');
+          this.loading = false;
+          setTimeout(() => this.router.navigate(['/employees']), 1500);
+        };
+        const persistShiftAndFinish = () => {
+          if (shiftId > 0) {
+            const today = new Date().toISOString().slice(0, 10);
+            this.attendanceService
+              .createShiftAssignment({
+                empList: [this.employeeId],
+                shiftRotArray: [{ scheduledate: today, scheduledateto: null, shiftid: shiftId }],
+              })
+              .subscribe({ next: finish, error: finish });
+          } else {
+            finish();
+          }
+        };
         this.attendanceService
           .setEmployeeGeofence(this.employeeId, {
             geofence_zone_id: this.geofenceZoneControl.value,
             requires_geofence: this.employeeGeofence().requires_geofence,
           })
           .subscribe({
-            next: () => {
-              this.toastService.success('Employee updated successfully!');
-              this.loading = false;
-              setTimeout(() => this.router.navigate(['/employees']), 1500);
-            },
-            error: () => {
-              this.toastService.success('Employee updated successfully!');
-              this.loading = false;
-              setTimeout(() => this.router.navigate(['/employees']), 1500);
-            },
+            next: persistShiftAndFinish,
+            error: persistShiftAndFinish,
           });
       },
       error: (err) => {
