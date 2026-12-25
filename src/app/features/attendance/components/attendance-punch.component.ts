@@ -299,14 +299,29 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
   private autoScanBusy = false;
   private autoPunchTriggered = false;
   private singleFaceStableFrames = 0;
+  private isDestroyed = false;
+  private flashTimer?: ReturnType<typeof setTimeout>;
+  private readonly statusLoaded = signal(false);
+  private readonly sessionPunchCompleted = signal(false);
+  private lastCheckInAtMs: number | null = null;
+  private readonly autoCheckoutCooldownMs = 2 * 60 * 1000;
   private currentUser = this.authService.getStoredUser();
 
   ngOnInit() {
+    this.isDestroyed = false;
+    this.sessionPunchCompleted.set(false);
     this.startClock();
-    this.checkStatus();
     this.loadGeofenceSettings();
-    void this.initializeFaceFlow();
     this.initLocation();
+    void this.initializeWithStatus();
+  }
+
+  private async initializeWithStatus() {
+    await this.checkStatus();
+    if (this.isDestroyed || this.hasCompletedPunch() || this.sessionPunchCompleted()) {
+      return;
+    }
+    await this.initializeFaceFlow();
   }
 
   private loadGeofenceSettings() {
@@ -330,10 +345,12 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.isDestroyed = true;
     this.stopAutoScan();
     this.faceRecognitionService.stopCamera();
     this.stopCamera();
     if (this.timerInterval) clearInterval(this.timerInterval);
+    if (this.flashTimer) clearTimeout(this.flashTimer);
   }
 
   private startClock() {
@@ -345,18 +362,42 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
     this.timerInterval = setInterval(updateTime, 1000);
   }
 
-  private checkStatus() {
-    this.attendanceService.getTodayAttendance().subscribe(data => {
-      const isWorking = data?.is_clocked_in && !data?.is_clocked_out;
+  private async checkStatus(): Promise<void> {
+    try {
+      const data = await firstValueFrom(this.attendanceService.getTodayAttendance());
+      if (this.isDestroyed) return;
+      const isWorking = Boolean(data?.is_clocked_in && !data?.is_clocked_out);
       this.status.set(isWorking ? 'in' : 'out');
+      this.lastCheckInAtMs = data?.check_in ? new Date(data.check_in).getTime() : null;
       if (data?.is_clocked_out) {
         this.hasCompletedPunch.set(true);
       }
-    });
+    } catch {
+      if (!this.isDestroyed) {
+        this.lastCheckInAtMs = null;
+      }
+    } finally {
+      if (!this.isDestroyed) {
+        this.statusLoaded.set(true);
+      }
+    }
+  }
+
+  private isAutoCheckoutBlockedByCooldown(): boolean {
+    if (this.status() !== 'in' || !this.lastCheckInAtMs || !Number.isFinite(this.lastCheckInAtMs)) {
+      return false;
+    }
+    return Date.now() - this.lastCheckInAtMs < this.autoCheckoutCooldownMs;
   }
 
   private async initializeFaceFlow() {
+    if (this.isDestroyed || this.hasCompletedPunch() || this.sessionPunchCompleted()) {
+      return;
+    }
     await this.checkFaceRegistration();
+    if (this.isDestroyed || this.hasCompletedPunch() || this.sessionPunchCompleted()) {
+      return;
+    }
     if (!this.faceRegistered()) {
       this.toastService.info('Please register your face first to mark attendance.');
       this.openFaceRegistration();
@@ -386,10 +427,21 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
   }
 
   private async initCamera() {
+    if (this.isDestroyed || this.hasCompletedPunch() || this.sessionPunchCompleted()) {
+      return;
+    }
     try {
-      const video = this.videoElement.nativeElement;
+      const video = this.videoElement?.nativeElement;
+      if (!video) return;
       await this.faceRecognitionService.primeFaceEngine();
+      if (this.isDestroyed || this.hasCompletedPunch() || this.sessionPunchCompleted()) {
+        return;
+      }
       const ready = await this.faceRecognitionService.startBestAvailableCamera(video);
+      if (this.isDestroyed || this.hasCompletedPunch() || this.sessionPunchCompleted()) {
+        this.stopCamera();
+        return;
+      }
       this.isCameraReady.set(ready);
       this.cameraFallbackMode.set(!ready);
 
@@ -401,6 +453,11 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
 
       if (!this.faceRegistered()) {
         this.faceStatusMessage.set('Face not registered. Please complete face registration first.');
+        return;
+      }
+
+      if (this.isAutoCheckoutBlockedByCooldown()) {
+        this.faceStatusMessage.set('You just marked Time In. Auto Time Out is paused to prevent accidental check-out.');
         return;
       }
 
@@ -428,6 +485,15 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
 
   private startAutoScan() {
     this.stopAutoScan();
+    if (
+      this.isDestroyed ||
+      this.hasCompletedPunch() ||
+      this.sessionPunchCompleted() ||
+      !this.statusLoaded() ||
+      this.isAutoCheckoutBlockedByCooldown()
+    ) {
+      return;
+    }
     this.autoPunchTriggered = false;
     this.singleFaceStableFrames = 0;
     this.multiFaceDetected.set(false);
@@ -448,6 +514,11 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
 
   private async runAutoScanTick() {
     if (
+      this.isDestroyed ||
+      this.hasCompletedPunch() ||
+      this.sessionPunchCompleted() ||
+      !this.statusLoaded() ||
+      this.isAutoCheckoutBlockedByCooldown() ||
       !this.isCameraReady() ||
       this.isProcessing() ||
       this.autoScanBusy ||
@@ -573,7 +644,7 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
   }
 
   isPrimaryActionDisabled(): boolean {
-    if (this.isProcessing() || this.hasCompletedPunch()) {
+    if (this.isProcessing() || this.hasCompletedPunch() || this.sessionPunchCompleted() || !this.statusLoaded()) {
       return true;
     }
 
@@ -647,9 +718,18 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
   }
 
   captureAndPunch(autoTriggered = false) {
-    if (this.isProcessing()) return;
-    if (this.hasCompletedPunch()) {
-      this.toastService.info('Attendance for today is already completed.');
+    if (
+      this.isDestroyed ||
+      this.isProcessing() ||
+      this.hasCompletedPunch() ||
+      this.sessionPunchCompleted() ||
+      !this.statusLoaded()
+    ) {
+      return;
+    }
+    if (autoTriggered && this.isAutoCheckoutBlockedByCooldown()) {
+      this.stopAutoScan();
+      this.faceStatusMessage.set('You just marked Time In. Auto Time Out is paused to prevent accidental check-out.');
       return;
     }
     if (!this.faceRegistered()) {
@@ -696,6 +776,7 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
     const imageData = canvas.toDataURL('image/jpeg', 0.8);
     this.capturedImage.set(imageData);
     this.isProcessing.set(true);
+    this.stopAutoScan();
     this.stopCamera();
 
     const employeeId = Number(this.currentUser?.employeeId ?? this.currentUser?.id ?? 0);
@@ -738,6 +819,14 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
           this.handleSuccessfulPunch(action === 'check_in');
         },
         error: (err) => {
+          const errMsg = String(err?.friendlyMessage || err?.error?.message || err?.message || '');
+          if (/already checked in|already completed|no active check-in|payroll.*locked/i.test(errMsg)) {
+            this.toastService.error(errMsg);
+            this.sessionPunchCompleted.set(true);
+            this.stopAutoScan();
+            this.stopCamera();
+            return;
+          }
           console.error('Punch failed, attempting selfie fallback', err);
           // Gracefully fallback to recording as camera selfie punch
           const fallbackObs = isClockingIn
@@ -768,6 +857,16 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
   }
 
   private markAttendanceWithoutCamera() {
+    if (
+      this.isDestroyed ||
+      this.isProcessing() ||
+      this.hasCompletedPunch() ||
+      this.sessionPunchCompleted() ||
+      !this.statusLoaded()
+    ) {
+      return;
+    }
+    this.stopAutoScan();
     if (this.isGeofenceEnforced() && this.locationStatus() !== 'success') {
       this.toastService.error(
         this.locationStatus() === 'outside_geofence'
@@ -795,10 +894,15 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
   }
 
   private handleSuccessfulPunch(isClockingIn: boolean) {
+    this.stopAutoScan();
+    this.stopCamera();
+    this.sessionPunchCompleted.set(true);
     this.toastService.success(`Successfully recorded ${isClockingIn ? 'Time In' : 'Time Out'}!`);
     this.successFlash.set(true);
     this.status.set(isClockingIn ? 'in' : 'out');
-    if (!isClockingIn) {
+    if (isClockingIn) {
+      this.lastCheckInAtMs = Date.now();
+    } else {
       this.hasCompletedPunch.set(true);
     }
     this.punchSuccess.emit();
@@ -807,18 +911,23 @@ export class AttendancePunchComponent implements OnInit, OnDestroy {
         ? 'Attendance marked. Your Time In has been recorded.'
         : 'Attendance marked. Your Time Out has been recorded.',
     );
-    setTimeout(() => this.successFlash.set(false), 1400);
-    setTimeout(() => this.retake(), 3000);
+    if (this.flashTimer) clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => {
+      if (!this.isDestroyed) {
+        this.successFlash.set(false);
+      }
+    }, 1400);
   }
 
   retake() {
+    if (this.isDestroyed || this.hasCompletedPunch() || this.sessionPunchCompleted()) {
+      return;
+    }
     this.capturedImage.set(null);
     this.successFlash.set(false);
     this.singleFaceStableFrames = 0;
-    if (!this.hasCompletedPunch()) {
-      void this.initCamera();
-    }
-    if (!this.cameraFallbackMode() && this.faceRegistered()) {
+    void this.initCamera();
+    if (!this.cameraFallbackMode() && this.faceRegistered() && !this.isAutoCheckoutBlockedByCooldown()) {
       this.autoPunchTriggered = false;
       this.faceStatusMessage.set('Looking for exactly one face...');
     }

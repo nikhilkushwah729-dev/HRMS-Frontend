@@ -646,12 +646,20 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
     }
   }
 
+  private punchCloseTimer?: ReturnType<typeof setTimeout>;
+
   closePunchModal() {
+    if (this.punchCloseTimer) {
+      clearTimeout(this.punchCloseTimer);
+      this.punchCloseTimer = undefined;
+    }
     this.showPunchModal.set(false);
   }
 
   onPunchSuccess() {
-    setTimeout(() => {
+    if (this.punchCloseTimer) clearTimeout(this.punchCloseTimer);
+    this.punchCloseTimer = setTimeout(() => {
+      this.punchCloseTimer = undefined;
       this.showPunchModal.set(false);
       this.loadData();
       this.loadCalendarMonth();

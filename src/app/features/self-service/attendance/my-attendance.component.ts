@@ -1274,8 +1274,12 @@ export class MyAttendanceComponent implements OnInit {
     }
   }
 
+  private punchCloseTimer?: ReturnType<typeof setTimeout>;
+
   onPunchSuccess(): void {
-    setTimeout(() => {
+    if (this.punchCloseTimer) clearTimeout(this.punchCloseTimer);
+    this.punchCloseTimer = setTimeout(() => {
+      this.punchCloseTimer = undefined;
       this.showPunchModal.set(false);
       this.loadCoreData();
       this.loadMonthRecords();

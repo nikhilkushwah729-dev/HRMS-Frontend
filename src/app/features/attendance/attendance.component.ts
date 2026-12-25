@@ -2161,6 +2161,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   private faceScanBusy = false;
   private faceTurnAway = false;
   private autoOpenPunchModalConsumed = false;
+  private closeModalTimer?: ReturnType<typeof setTimeout>;
 
   private cameraStream: MediaStream | null = null;
   private lastPunchCoords: { lat: number; lng: number; at: number } | null = null;
@@ -2375,6 +2376,10 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    if (this.closeModalTimer) {
+      clearTimeout(this.closeModalTimer);
+      this.closeModalTimer = undefined;
+    }
     this.stopPolling();
     this.stopClock();
     this.routeSubscription?.unsubscribe();
@@ -3145,6 +3150,10 @@ export class AttendanceComponent implements OnInit, OnDestroy {
   }
 
   closeCameraModal() {
+    if (this.closeModalTimer) {
+      clearTimeout(this.closeModalTimer);
+      this.closeModalTimer = undefined;
+    }
     this.showCameraModal.set(false);
     this.pendingPunchAction.set(null);
     this.cameraAvailability.set('idle');
@@ -3457,7 +3466,7 @@ export class AttendanceComponent implements OnInit, OnDestroy {
 
   startFaceAutoScan() {
     this.stopFaceAutoScan();
-    if (this.checkInMode() !== 'face') return;
+    if (this.checkInMode() !== 'face' || !this.showCameraModal() || this.attendanceSuccess()) return;
 
     this.faceScanAttempts.set(0);
     this.facePresenceStreak.set(0);
@@ -3752,7 +3761,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
           this.faceConfirmationReady.set(false);
           this.faceScanStatus.set('Attendance captured successfully.');
           this.attendanceSuccess.set(true);
-          setTimeout(() => this.closeCameraModal(), 1800);
+          if (this.closeModalTimer) clearTimeout(this.closeModalTimer);
+          this.closeModalTimer = setTimeout(() => this.closeCameraModal(), 1800);
           return;
         }
 
@@ -3818,7 +3828,8 @@ export class AttendanceComponent implements OnInit, OnDestroy {
         this.faceConfirmationReady.set(false);
         this.faceScanStatus.set('Attendance captured successfully.');
         this.attendanceSuccess.set(true);
-        setTimeout(() => this.closeCameraModal(), 1800);
+        if (this.closeModalTimer) clearTimeout(this.closeModalTimer);
+        this.closeModalTimer = setTimeout(() => this.closeCameraModal(), 1800);
       },
       error: (err) => {
         const message = String(err?.error?.message || err?.message || 'Failed to process attendance');
