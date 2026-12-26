@@ -67,22 +67,22 @@ export const SELF_ATTENDANCE_STATUS_STYLES: Record<SelfAttendanceStatusKey, Self
   },
   half_day: {
     label: 'Half Day',
-    tileClass: 'bg-orange-500 text-white border-orange-600/30 hover:bg-orange-600',
+    tileClass: 'text-white border-emerald-600/30 hover:brightness-95',
     dotClass: 'bg-orange-500',
     badgeBgClass: 'bg-orange-100 text-orange-800 border-orange-200',
     textColorClass: 'text-orange-600',
   },
   first_half: {
     label: 'First Half Leave',
-    tileClass: 'bg-cyan-500 text-white border-cyan-600/30 hover:bg-cyan-600',
-    dotClass: 'bg-cyan-500',
-    badgeBgClass: 'bg-cyan-100 text-cyan-800 border-cyan-200',
-    textColorClass: 'text-cyan-600',
+    tileClass: 'text-white border-violet-600/30 hover:brightness-95',
+    dotClass: 'bg-violet-500',
+    badgeBgClass: 'bg-violet-100 text-violet-800 border-violet-200',
+    textColorClass: 'text-violet-600',
   },
   second_half: {
     label: 'Second Half Leave',
-    tileClass: 'bg-indigo-500 text-white border-indigo-600/30 hover:bg-indigo-600',
-    dotClass: 'bg-indigo-500',
+    tileClass: 'text-white border-emerald-600/30 hover:brightness-95',
+    dotClass: 'bg-emerald-500',
     badgeBgClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
     textColorClass: 'text-indigo-600',
   },
@@ -130,16 +130,37 @@ export const SELF_ATTENDANCE_STATUS_STYLES: Record<SelfAttendanceStatusKey, Self
   },
 };
 
-export const SELF_ATTENDANCE_LEGEND: Array<{ key: SelfAttendanceStatusKey; label: string; dotClass: string }> = [
+export const SELF_ATTENDANCE_LEGEND: Array<{ key: SelfAttendanceStatusKey; label: string; dotClass: string; splitStyle?: string }> = [
   { key: 'present', label: 'Present', dotClass: 'bg-emerald-500' },
   { key: 'absent', label: 'Absent', dotClass: 'bg-rose-500' },
   { key: 'late', label: 'Late', dotClass: 'bg-amber-400' },
-  { key: 'half_day', label: 'Half Day', dotClass: 'bg-orange-500' },
+  { key: 'half_day', label: 'Half Day', dotClass: 'bg-orange-500', splitStyle: 'linear-gradient(to right, #10b981 50%, #f97316 50%)' },
+  { key: 'first_half', label: 'First Half', dotClass: 'bg-violet-500', splitStyle: 'linear-gradient(to right, #8b5cf6 50%, #10b981 50%)' },
+  { key: 'second_half', label: 'Second Half', dotClass: 'bg-emerald-500', splitStyle: 'linear-gradient(to right, #10b981 50%, #8b5cf6 50%)' },
   { key: 'leave', label: 'Leave', dotClass: 'bg-violet-500' },
   { key: 'holiday', label: 'Holiday', dotClass: 'bg-sky-500' },
   { key: 'weekend', label: 'Weekly Off', dotClass: 'bg-slate-400' },
   { key: 'pending', label: 'Undertime Dot', dotClass: 'bg-rose-600' },
 ];
+
+export function getSplitTileStyle(statusKey: SelfAttendanceStatusKey): Record<string, string> | null {
+  switch (statusKey) {
+    case 'first_half':
+      return {
+        background: 'linear-gradient(to right, #8b5cf6 0%, #8b5cf6 49%, #ffffff 49%, #ffffff 51%, #10b981 51%, #10b981 100%)',
+      };
+    case 'second_half':
+      return {
+        background: 'linear-gradient(to right, #10b981 0%, #10b981 49%, #ffffff 49%, #ffffff 51%, #8b5cf6 51%, #8b5cf6 100%)',
+      };
+    case 'half_day':
+      return {
+        background: 'linear-gradient(to right, #10b981 0%, #10b981 49%, #ffffff 49%, #ffffff 51%, #f97316 51%, #f97316 100%)',
+      };
+    default:
+      return null;
+  }
+}
 
 export function toLocalIsoDate(date: Date): string {
   const y = date.getFullYear();

@@ -71,15 +71,16 @@ export interface CalendarDay {
             @for (day of days(); track day.iso) {
               <button
                 (click)="selectDay.emit(day)"
-                class="relative mx-auto flex aspect-square w-full max-w-[40px] items-center justify-center rounded-md text-[11px] font-bold transition sm:max-w-[46px] sm:text-sm lg:max-w-[48px]"
+                class="relative mx-auto flex aspect-square w-full max-w-[40px] items-center justify-center overflow-hidden rounded-md text-[11px] font-bold transition sm:max-w-[46px] sm:text-sm lg:max-w-[48px]"
                 [attr.title]="calendarTooltip(day)"
+                [ngStyle]="day.inCurrentMonth ? calendarDayStyle(day) : null"
                 [ngClass]="[
                   day.inCurrentMonth ? calendarDayClasses(day) : 'pointer-events-none text-transparent'
                 ]">
                 @if (day.inCurrentMonth && day.dotClass) {
-                  <span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-white" [ngClass]="day.dotClass"></span>
+                  <span class="absolute right-0.5 top-0.5 z-10 h-2 w-2 rounded-full border border-white" [ngClass]="day.dotClass"></span>
                 }
-                {{ day.inCurrentMonth ? day.dayNumber : '' }}
+                <span class="relative z-[1] drop-shadow-[0_1px_1px_rgba(15,23,42,0.45)]">{{ day.inCurrentMonth ? day.dayNumber : '' }}</span>
               </button>
             }
           </div>
@@ -88,7 +89,11 @@ export interface CalendarDay {
         <div class="mt-4 flex flex-wrap gap-2">
           @for (legend of legends(); track legend.key) {
             <div class="inline-flex min-w-0 items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700">
-              <span class="h-2.5 w-2.5 rounded-full shrink-0" [ngClass]="legend.dotClass"></span>
+              <span
+                class="h-3 w-3 rounded-[4px] shrink-0 border border-slate-200/70"
+                [ngStyle]="legendSwatchStyle(legend.key)"
+                [ngClass]="legendSwatchStyle(legend.key) ? '' : legend.dotClass"
+              ></span>
               <span class="whitespace-nowrap leading-4 text-[11px] sm:text-xs">{{ legendDisplayLabel(legend.key, legend.label) }}</span>
             </div>
           }
@@ -140,7 +145,7 @@ export interface CalendarDay {
                 <button (click)="navigate.emit('/self-service/attendance')" class="h-11 rounded-md bg-slate-900 px-4 text-[11px] font-black uppercase tracking-[0.18em] text-white transition hover:bg-emerald-600">
                   {{ t('selfService.calendarWidget.openRecords') }}
                 </button>
-                <button (click)="navigate.emit('/leaves')" class="h-11 rounded-md border border-slate-200 bg-white px-4 text-[11px] font-black uppercase tracking-[0.18em] text-slate-900 transition hover:border-emerald-600">
+                <button (click)="navigate.emit('/self-service/leave')" class="h-11 rounded-md border border-slate-200 bg-white px-4 text-[11px] font-black uppercase tracking-[0.18em] text-slate-900 transition hover:border-emerald-600">
                   {{ t('selfService.calendarWidget.requestDetail') }}
                 </button>
               </div>
@@ -206,6 +211,41 @@ export class EssCalendarComponent {
   readonly t = (key: string, params?: Record<string, string | number | null | undefined>) =>
     this.languageService.t(key, params);
 
+  calendarDayStyle(day: CalendarDay): Record<string, string> | null {
+    switch (day.statusKey) {
+      case 'first_half':
+        // First Half Leave (left: violet) | Second Half Working (right: emerald)
+        return {
+          background: 'linear-gradient(to right, #8b5cf6 0%, #8b5cf6 49%, #ffffff 49%, #ffffff 51%, #10b981 51%, #10b981 100%)',
+        };
+      case 'second_half':
+        // First Half Working (left: emerald) | Second Half Leave (right: violet)
+        return {
+          background: 'linear-gradient(to right, #10b981 0%, #10b981 49%, #ffffff 49%, #ffffff 51%, #8b5cf6 51%, #8b5cf6 100%)',
+        };
+      case 'half_day':
+        // General Half Day (left: emerald working | right: orange half-day)
+        return {
+          background: 'linear-gradient(to right, #10b981 0%, #10b981 49%, #ffffff 49%, #ffffff 51%, #f97316 51%, #f97316 100%)',
+        };
+      default:
+        return null;
+    }
+  }
+
+  legendSwatchStyle(key: string): Record<string, string> | null {
+    switch (key) {
+      case 'first_half':
+        return { background: 'linear-gradient(to right, #8b5cf6 50%, #10b981 50%)' };
+      case 'second_half':
+        return { background: 'linear-gradient(to right, #10b981 50%, #8b5cf6 50%)' };
+      case 'half_day':
+        return { background: 'linear-gradient(to right, #10b981 50%, #f97316 50%)' };
+      default:
+        return null;
+    }
+  }
+
   calendarDayClasses(day: CalendarDay): string {
     const selectedRing = this.selectedDay()?.iso === day.iso
       ? 'ring-2 ring-slate-900 ring-offset-2 shadow-sm'
@@ -226,13 +266,9 @@ export class EssCalendarComponent {
         baseClass = 'bg-red-500 text-white';
         break;
       case 'half_day':
-        baseClass = 'bg-orange-500 text-white';
-        break;
       case 'first_half':
-        baseClass = 'bg-cyan-500 text-white';
-        break;
       case 'second_half':
-        baseClass = 'bg-indigo-500 text-white';
+        baseClass = 'text-white shadow-sm';
         break;
       case 'leave':
         baseClass = 'bg-violet-500 text-white';

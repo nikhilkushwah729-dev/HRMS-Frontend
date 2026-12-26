@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import {
   SELF_ATTENDANCE_LEGEND,
   SelfAttendanceDayMeta,
+  getSplitTileStyle,
 } from './self-attendance.utils';
 
 @Component({
@@ -62,21 +63,22 @@ import {
       @if (loading) {
         <div class="grid grid-cols-7 gap-1.5 sm:gap-2">
           @for (item of skeletonSlots; track item) {
-            <div class="aspect-square rounded-lg bg-slate-100 animate-pulse"></div>
+            <div class="h-11 sm:h-14 lg:h-16 rounded-lg bg-slate-100 animate-pulse"></div>
           }
         </div>
       } @else {
         <div class="grid grid-cols-7 gap-1.5 sm:gap-2">
           @for (cell of days; track cell.iso) {
             @if (!cell.inCurrentMonth) {
-              <div class="aspect-square"></div>
+              <div class="h-11 sm:h-14 lg:h-16"></div>
             } @else {
               <button
                 type="button"
                 (click)="onDayClick(cell)"
                 [disabled]="blockFutureDates && cell.isFuture"
                 [attr.title]="tooltip(cell)"
-                class="group relative flex aspect-square w-full flex-col items-center justify-center rounded-lg border text-xs font-bold transition-all sm:text-sm disabled:cursor-not-allowed disabled:opacity-40"
+                [ngStyle]="splitStyle(cell)"
+                class="group relative flex h-11 sm:h-14 lg:h-16 w-full flex-col items-center justify-center overflow-hidden rounded-lg border text-xs font-bold transition-all sm:text-sm disabled:cursor-not-allowed disabled:opacity-40"
                 [ngClass]="[
                   cell.tileClass,
                   selectedIso === cell.iso ? 'ring-2 ring-slate-900 ring-offset-2 scale-[1.03] shadow-md z-10' : '',
@@ -86,16 +88,18 @@ import {
               >
                 <!-- Pulsing red dot for undertime (mirrors Angular_Web badge) -->
                 @if (cell.hasUndertime) {
-                  <span class="absolute -right-1 -top-1 z-20 flex h-2.5 w-2.5">
+                  <span class="absolute right-0.5 top-0.5 z-20 flex h-2.5 w-2.5">
                     <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-700 opacity-75"></span>
                     <span class="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-rose-600"></span>
                   </span>
                 }
-                <span>{{ cell.dayNumber }}</span>
-                @if (cell.record?.check_in) {
-                  <span class="mt-0.5 hidden text-[9px] font-semibold opacity-85 sm:block">
-                    {{ cell.statusKey === 'half_day' ? 'HD' : cell.statusKey === 'late' ? 'L' : '' }}
+                <span class="relative z-[1] drop-shadow-[0_1px_1px_rgba(15,23,42,0.45)]">{{ cell.dayNumber }}</span>
+                @if (cell.statusKey === 'first_half' || cell.statusKey === 'second_half' || cell.statusKey === 'half_day') {
+                  <span class="relative z-[1] mt-0.5 hidden text-[8px] font-black uppercase tracking-tight opacity-95 drop-shadow-[0_1px_1px_rgba(15,23,42,0.5)] sm:block">
+                    {{ cell.statusKey === 'first_half' ? '1st' : cell.statusKey === 'second_half' ? '2nd' : 'HD' }}
                   </span>
+                } @else if (cell.record?.check_in && cell.statusKey === 'late') {
+                  <span class="relative z-[1] mt-0.5 hidden text-[9px] font-semibold opacity-85 sm:block">L</span>
                 }
               </button>
             }
@@ -108,7 +112,11 @@ import {
         <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-between">
           @for (item of legend; track item.key) {
             <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-              <span class="h-2.5 w-2.5 rounded-full shrink-0" [ngClass]="item.dotClass"></span>
+              <span
+                class="h-3 w-3 rounded-[4px] shrink-0 border border-slate-200/70"
+                [style.background]="item.splitStyle || null"
+                [ngClass]="item.splitStyle ? '' : item.dotClass"
+              ></span>
               <span class="whitespace-nowrap">{{ item.label }}</span>
             </div>
           }
@@ -137,6 +145,10 @@ export class SelfAttendanceCalendarComponent {
   onDayClick(cell: SelfAttendanceDayMeta): void {
     if (this.blockFutureDates && cell.isFuture) return;
     this.selectDay.emit(cell);
+  }
+
+  splitStyle(cell: SelfAttendanceDayMeta): Record<string, string> | null {
+    return getSplitTileStyle(cell.statusKey);
   }
 
   tooltip(cell: SelfAttendanceDayMeta): string {

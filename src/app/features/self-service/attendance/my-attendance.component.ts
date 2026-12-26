@@ -145,7 +145,7 @@ interface ImageModalState {
       </div>
 
       <!-- Main 12-Col Grid: Calendar (7) + Details/Summary Panel (5) -->
-      <div class="grid grid-cols-12 gap-4">
+      <div class="grid grid-cols-12 items-start gap-4">
         <!-- Left: Attendance Calendar -->
         <div class="col-span-12 lg:col-span-7">
           <app-self-attendance-calendar
@@ -165,7 +165,7 @@ interface ImageModalState {
           @if (!fullView()) {
             <!-- Attendance Details Card -->
             @if (!showBreakLogs()) {
-              <div class="flex flex-1 flex-col rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+              <div class="flex flex-col rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <h2 class="text-lg font-black text-slate-900">Attendance Details</h2>
@@ -452,27 +452,44 @@ interface ImageModalState {
               </div>
             }
 
-            <!-- Monthly Overtime / Undertime Highlight Card (Matches Angular_Web app-under-time) -->
-            <div class="rounded-xl border border-slate-200/80 bg-white p-5 text-center shadow-sm">
-              <div
-                class="mx-auto flex h-14 w-14 items-center justify-center rounded-full"
-                [ngClass]="monthlyNetBalance().isUndertime ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
+            <!-- Monthly Overtime / Undertime Highlight Card (Full-width Balanced Layout) -->
+            <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+              <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <div
+                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+                    [ngClass]="monthlyNetBalance().isUndertime ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  </div>
+                  <div class="min-w-0">
+                    <p
+                      class="text-[11px] font-black uppercase tracking-wider"
+                      [ngClass]="monthlyNetBalance().isUndertime ? 'text-rose-600' : 'text-emerald-600'"
+                    >
+                      Net {{ monthlyNetBalance().isUndertime ? 'Undertime' : 'Overtime' }}
+                    </p>
+                    <p class="mt-0.5 text-2xl font-black tracking-tight text-slate-900">
+                      {{ monthlyNetBalance().formatted }}
+                    </p>
+                    <p class="text-[11px] font-semibold text-slate-400">This month balance</p>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 sm:min-w-[190px]">
+                  <div class="rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-center">
+                    <p class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Overtime</p>
+                    <p class="mt-0.5 text-sm font-black text-emerald-900">{{ formatDecimal(monthlySummary().overtimeHours) }}</p>
+                  </div>
+                  <div class="rounded-lg border border-rose-200/80 bg-rose-50/70 px-3 py-2 text-center">
+                    <p class="text-[10px] font-black uppercase tracking-wider text-rose-700">Undertime</p>
+                    <p class="mt-0.5 text-sm font-black text-rose-900">{{ formatDecimal(monthlySummary().undertimeHours) }}</p>
+                  </div>
+                </div>
               </div>
-              <h3
-                class="mt-3 text-xl font-black uppercase tracking-wide"
-                [ngClass]="monthlyNetBalance().isUndertime ? 'text-rose-600' : 'text-emerald-600'"
-              >
-                {{ monthlyNetBalance().isUndertime ? 'Undertime' : 'Overtime' }}
-              </h3>
-              <p class="mt-1 text-lg font-black text-slate-900">{{ monthlyNetBalance().formatted }}</p>
-              <p class="mt-1 text-xs font-semibold text-slate-500">
-                OT {{ formatDecimal(monthlySummary().overtimeHours) }} · UT {{ formatDecimal(monthlySummary().undertimeHours) }} this month
-              </p>
             </div>
           } @else {
             <!-- Full View Attendance Summary Accordion Panel (Matches Angular_Web fullView) -->
