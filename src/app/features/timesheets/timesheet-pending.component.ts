@@ -6,27 +6,25 @@ import { AuthService } from '../../core/services/auth.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { TimesheetRecord, TimesheetService } from '../../core/services/timesheet.service';
 import { ToastService } from '../../core/services/toast.service';
+import { TimesheetTopStripComponent } from './timesheet-top-strip.component';
 
 @Component({
   selector: 'app-timesheet-pending',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, TimesheetTopStripComponent],
   template: `
     <div class="space-y-6">
-      <section class="rounded-md border border-slate-200 bg-white p-5 sm:p-6">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[0.24em] text-violet-600">Approval Queue</p>
-            <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-900">Pending Timesheet Approvals</h1>
-            <p class="mt-2 text-sm text-slate-600">Review pending entries, bulk approve or reject, and send back records that need corrections.</p>
-          </div>
-          <div class="flex flex-wrap gap-3">
-            <a routerLink="/timesheet" class="rounded-md border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">All Timesheets</a>
-            <button type="button" (click)="bulkAction('approve')" [disabled]="!selectedIds().length" class="rounded-md bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Bulk Approve</button>
-            <button type="button" (click)="bulkAction('reject')" [disabled]="!selectedIds().length" class="rounded-md bg-rose-600 px-4 py-3 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50">Bulk Reject</button>
-          </div>
-        </div>
-      </section>
+      <div class="sticky top-0 z-20">
+        <app-timesheet-top-strip
+          activeRoute="/timesheet/pending"
+          title="Pending Timesheet Approvals"
+          subtitle="Review pending entries, bulk approve or reject, and send back records that need corrections."
+        ></app-timesheet-top-strip>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" (click)="bulkAction('approve')" [disabled]="!selectedIds().length" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-700 disabled:opacity-50">Bulk Approve</button>
+        <button type="button" (click)="bulkAction('reject')" [disabled]="!selectedIds().length" class="rounded-lg bg-rose-600 px-4 py-2 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50">Bulk Reject</button>
+      </div>
 
       @if (!canManage()) {
         <section class="rounded-md border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">

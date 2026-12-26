@@ -44,17 +44,24 @@ import { LanguageService } from '../../../../core/services/language.service';
 
             <div class="flex flex-wrap items-center gap-2.5 lg:justify-end">
               <button
+                (click)="navigate.emit('/self-service/attendance')"
+                class="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                My Attendance
+              </button>
+              <button
                 (click)="navigate.emit('/profile')"
-                class="flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                class="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 1 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>
                 Profile
               </button>
               <button
                 (click)="punchAction.emit()"
-                class="flex h-10 items-center gap-2 rounded-md bg-slate-900 px-5 text-xs font-bold text-white shadow-md transition hover:bg-slate-800 hover:scale-[1.01] active:scale-[0.99]"
+                class="flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-5 text-xs font-black uppercase tracking-wider text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99]"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/></svg>
                 {{ t('selfService.greeting.dailyPunch') }}
               </button>
             </div>

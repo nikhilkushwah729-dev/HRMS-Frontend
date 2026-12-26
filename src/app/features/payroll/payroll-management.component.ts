@@ -10,33 +10,22 @@ import { Department, OrganizationService } from '../../core/services/organizatio
 import { PayrollRun, PayrollService } from '../../core/services/payroll.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { ToastService } from '../../core/services/toast.service';
+import { PayrollTopStripComponent } from './payroll-top-strip.component';
 
 @Component({
   selector: 'app-payroll-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PayrollTopStripComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
-      <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div>
-            <p class="text-[11px] font-black uppercase tracking-[0.24em] text-fuchsia-600">Payroll Management</p>
-            <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Enterprise payroll control for HR and admin teams</h1>
-            <p class="mt-2 max-w-3xl text-sm text-slate-500">
-              Review payroll cycles, filter employee payroll data, manage salary operations, and keep salary processing separate from employee self-service.
-            </p>
-          </div>
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <a routerLink="/payroll/structure" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50">
-              Salary Structure
-            </a>
-            <a routerLink="/payroll/process" class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-black text-white transition hover:bg-slate-800">
-              Process Payroll
-            </a>
-          </div>
-        </div>
-      </section>
+      <div class="sticky top-0 z-20">
+        <app-payroll-top-strip
+          activeRoute="/payroll/manage"
+          title="Payroll Dashboard"
+          subtitle="Review payroll cycles, filter employee payroll data, and keep salary processing separate from employee self-service."
+        ></app-payroll-top-strip>
+      </div>
 
       @if (loading()) {
         <div class="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm font-semibold text-slate-500 shadow-sm">

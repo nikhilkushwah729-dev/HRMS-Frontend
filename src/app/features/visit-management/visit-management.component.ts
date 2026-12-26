@@ -8,18 +8,23 @@ import { LanguageService } from '../../core/services/language.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { AuthService } from '../../core/services/auth.service';
 import { User } from '../../core/models/auth.model';
+import { VisitTopStripComponent } from './visit-top-strip.component';
 
 @Component({
   selector: 'app-visit-management',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, CustomModalComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, CustomModalComponent, VisitTopStripComponent],
   template: `
     <div class="mx-auto max-w-7xl space-y-6">
+      <div class="sticky top-0 z-20">
+        <app-visit-top-strip
+          activeRoute="/visit-management"
+          [title]="t('visit.controlCenter')"
+          [subtitle]="t('visit.subtitle')"
+        ></app-visit-top-strip>
+      </div>
       <section class="app-module-hero">
         <div class="space-y-4">
-          <p class="app-module-kicker">{{ t('visit.operations') }}</p>
-          <h1 class="app-module-title">{{ t('visit.controlCenter') }}</h1>
-          <p class="app-module-text max-w-3xl">{{ t('visit.subtitle') }}</p>
           <div class="flex flex-wrap gap-3">
             <button *ngIf="canExportVisitReports()" type="button" (click)="downloadReport('csv')" class="rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800">{{ t('common.exportCsv') }}</button>
             <button *ngIf="canExportVisitReports()" type="button" (click)="downloadReport('json')" class="rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">{{ t('common.exportJson') }}</button>

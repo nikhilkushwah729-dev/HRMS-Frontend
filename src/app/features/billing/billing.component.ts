@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular
 declare var Razorpay: any;
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ToastService } from '../../core/services/toast.service';
 import { LanguageService } from '../../core/services/language.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -25,7 +25,7 @@ type CheckoutStep =
 @Component({
   selector: 'app-billing',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe],
+  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe, RouterLink],
   template: `
 <!-- billing.component.html -->
 <div class="upgrade-plan-root min-h-screen bg-slate-50 relative overflow-hidden">
@@ -137,11 +137,20 @@ type CheckoutStep =
       <div class="mx-auto px-4">
         <div class="flex min-h-[64px] flex-wrap items-center justify-between gap-3 py-3 sm:min-h-[72px]">
           <div class="flex min-w-0 items-center gap-3">
-            <div class="relative shrink-0">
-              <div class="flex h-14 w-auto max-w-[250px] items-center justify-center overflow-hidden">
+            <a routerLink="/dashboard" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 whitespace-nowrap">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+              <span>Dashboard</span>
+            </a>
+            <div class="relative shrink-0 hidden sm:block">
+              <div class="flex h-11 w-auto max-w-[200px] items-center justify-center overflow-hidden">
                 <img src="/hrnexus-logo-dark.svg" alt="HRNexus" class="h-full w-auto object-contain" loading="eager" />
               </div>
             </div>
+            <nav class="hidden items-center gap-1 md:flex ml-2 rounded-lg border border-slate-200 bg-slate-50 p-1">
+              <a routerLink="/billing" class="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white whitespace-nowrap">Billing & Plans</a>
+              <a routerLink="/add-ons" class="rounded-md px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white hover:text-slate-900 whitespace-nowrap">Add-ons</a>
+              <a routerLink="/settings" class="rounded-md px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white hover:text-slate-900 whitespace-nowrap">Settings</a>
+            </nav>
           </div>
 
           <div class="flex items-center gap-3 sm:gap-4">
@@ -382,7 +391,7 @@ type CheckoutStep =
                         <span class="text-xs font-semibold text-emerald-950">Ends {{ getFormattedEndDate() }} ({{ getRemainingDaysDisplay() }})</span>
                       </div>
                       <p class="text-xs text-slate-600 mt-1">
-                        Aapka plan already active hai. Add-on lene par duration increase nahi hogi aur base plan fee ₹0 rahegi.
+                        Your plan is already active. Adding add-ons is co-termed to your current expiry date with {{ getCurrencySymbol() }}0 base plan fee.
                       </p>
                     </div>
                     <div class="flex items-center gap-1.5 p-1 rounded-xl bg-white/90 border border-emerald-200 shrink-0">
@@ -433,7 +442,7 @@ type CheckoutStep =
                         Add-ons will run until <strong>{{ getFormattedEndDate() }}</strong> ({{ getRemainingDaysDisplay() }}).
                       </p>
                       <p class="text-[11px] text-emerald-700 font-semibold mt-1">
-                        ✓ Base plan fee is ₹0 (Already active) &nbsp;&bull;&nbsp; ✓ Expiry date will NOT increase
+                        ✓ Base plan fee is {{ getCurrencySymbol() }}0 (Already active) &nbsp;&bull;&nbsp; ✓ Expiry date will NOT increase
                       </p>
                     </div>
                     <button type="button" (click)="setPurchaseMode('renew_plan')" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-white border border-emerald-300 rounded-xl px-3.5 py-2 shadow-sm transition-all hover:bg-emerald-50 shrink-0">

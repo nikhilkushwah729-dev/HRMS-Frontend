@@ -6,26 +6,24 @@ import { AuthService } from '../../core/services/auth.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { TimesheetFilters, TimesheetReportResponse, TimesheetService } from '../../core/services/timesheet.service';
 import { ToastService } from '../../core/services/toast.service';
+import { TimesheetTopStripComponent } from './timesheet-top-strip.component';
 
 @Component({
   selector: 'app-timesheet-reports',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TimesheetTopStripComponent],
   template: `
     <div class="space-y-6">
-      <section class="rounded-md border border-slate-200 bg-white p-5 sm:p-6">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[0.24em] text-violet-600">Timesheet Reports</p>
-            <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-900">Project and Employee Hours Report</h1>
-            <p class="mt-2 text-sm text-slate-600">Track monthly summary, billable versus non-billable effort, and export scoped report data for payroll or project review.</p>
-          </div>
-          <div class="flex flex-wrap gap-3">
-            <a routerLink="/timesheet" class="rounded-md border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">Timesheet Module</a>
-            <button type="button" (click)="exportEntries()" class="rounded-md bg-violet-600 px-4 py-3 text-sm font-bold text-white hover:bg-violet-700">Export CSV</button>
-          </div>
-        </div>
-      </section>
+      <div class="sticky top-0 z-20">
+        <app-timesheet-top-strip
+          activeRoute="/timesheet/reports"
+          title="Project and Employee Hours Report"
+          subtitle="Track monthly summary, billable versus non-billable effort, and export scoped report data."
+        ></app-timesheet-top-strip>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" (click)="exportEntries()" class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-black text-white hover:bg-slate-800">Export CSV</button>
+      </div>
 
       @if (!canManage()) {
         <section class="rounded-md border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">

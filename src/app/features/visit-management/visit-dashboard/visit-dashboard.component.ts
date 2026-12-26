@@ -1,133 +1,156 @@
-import { Component, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
+import {
+  VisitDashboardResponse,
+  VisitDashboardSummary,
+  VisitManagementService,
+  VisitRecord,
+} from '../../../core/services/visit-management.service';
+import { VisitTopStripComponent } from '../visit-top-strip.component';
 
 @Component({
   selector: 'app-visit-dashboard',
   standalone: true,
-  imports: [CommonModule, DatePipe],
+  imports: [CommonModule, DatePipe, RouterLink, VisitTopStripComponent],
   template: `
-    <div class="space-y-6">
-      <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div class="card p-6">
-          <div class="flex items-center">
-            <div class="p-3 rounded-full bg-green-100">
-              <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-              </svg>
-            </div>
-            <div class="ml-4">
-              <p class="text-sm font-medium text-slate-600">Today's Visitors</p>
-              <p class="text-3xl font-bold text-slate-900">{{ stats().today }}</p>
-            </div>
-          </div>
-        </div>
-        
-        <div class="card p-6">
-          <div class="flex items-center">
-            <div class="p-3 rounded-full bg-blue-100">
-              <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-              </svg>
-            </div>
-            <div class="ml-4">
-              <p class="text-sm font-medium text-slate-600">Active Visitors</p>
-              <p class="text-3xl font-bold text-slate-900">{{ stats().active }}</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="card p-6">
-          <div class="flex items-center">
-            <div class="p-3 rounded-full bg-orange-100">
-              <svg class="w-8 h-8 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-              </svg>
-            </div>
-            <div class="ml-4">
-              <p class="text-sm font-medium text-slate-600">Pending Invites</p>
-              <p class="text-3xl font-bold text-slate-900">{{ stats().pending }}</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="card p-6">
-          <div class="flex items-center">
-            <div class="p-3 rounded-full bg-purple-100">
-              <svg class="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-              </svg>
-            </div>
-            <div class="ml-4">
-              <p class="text-sm font-medium text-slate-600">Total Visitors</p>
-              <p class="text-3xl font-bold text-slate-900">{{ stats().total }}</p>
-            </div>
-          </div>
-        </div>
+    <div class="mx-auto max-w-[1440px] space-y-5 px-3 py-3 sm:px-4 sm:py-4">
+      <div class="sticky top-0 z-20">
+        <app-visit-top-strip
+          activeRoute="/visit-management/dashboard"
+          title="Visit Dashboard"
+          subtitle="Live field visits, host activity, upcoming schedules, and overdue follow-ups."
+        ></app-visit-top-strip>
       </div>
 
-      <!-- Recent Visitors Table -->
-      <div class="card">
-        <div class="p-6 border-b border-slate-200">
-          <h2 class="text-xl font-bold text-slate-900">Recent Visitors</h2>
+      <!-- Live KPI Cards -->
+      <section class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <div class="rounded-xl border border-teal-200 bg-teal-50/70 p-5 shadow-sm">
+          <p class="text-[11px] font-black uppercase tracking-wider text-teal-700">Today's Visits</p>
+          <p class="mt-2.5 text-3xl font-black text-teal-900">{{ loading() ? '…' : summary().todaysVisits }}</p>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full">
-            <thead class="bg-slate-50">
-              <tr>
-                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase">Name</th>
-                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase">Company</th>
-                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase">Host</th>
-                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase">Status</th>
-                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase">Check In</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr *ngFor="let visitor of recentVisitors()" class="hover:bg-slate-50">
-                <td class="px-6 py-4">
-                  <div class="flex items-center">
-                    <div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center">
-                      <span class="text-sm font-semibold text-slate-900">{{ visitor.name | slice:0:1 | uppercase }}</span>
-                    </div>
-                    <div class="ml-3">
-                      <p class="font-semibold text-slate-900">{{ visitor.name }}</p>
-                      <p class="text-sm text-slate-500">{{ visitor.email }}</p>
-                    </div>
+        <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-5 shadow-sm">
+          <p class="text-[11px] font-black uppercase tracking-wider text-sky-700">In Progress</p>
+          <p class="mt-2.5 text-3xl font-black text-sky-900">{{ loading() ? '…' : summary().inProgress }}</p>
+        </div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm">
+          <p class="text-[11px] font-black uppercase tracking-wider text-amber-700">Pending Approval</p>
+          <p class="mt-2.5 text-3xl font-black text-amber-900">{{ loading() ? '…' : summary().pendingApproval }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p class="text-[11px] font-black uppercase tracking-wider text-slate-500">Total Visits</p>
+          <p class="mt-2.5 text-3xl font-black text-slate-900">{{ loading() ? '…' : summary().total }}</p>
+        </div>
+      </section>
+
+      <section class="grid gap-4 lg:grid-cols-12">
+        <!-- Upcoming Visits -->
+        <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm lg:col-span-8">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 class="text-base font-black text-slate-900">Upcoming & Recent Visits</h2>
+            <a routerLink="/visit-management" class="text-xs font-black text-teal-600 hover:underline">Manage All →</a>
+          </div>
+          <div class="mt-3 overflow-x-auto">
+            <table class="min-w-full border-collapse text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-100 bg-slate-50/80">
+                  <th class="px-4 py-2.5 text-[10px] font-black uppercase tracking-wider text-slate-500">Visit / Client</th>
+                  <th class="px-4 py-2.5 text-[10px] font-black uppercase tracking-wider text-slate-500">Host</th>
+                  <th class="px-4 py-2.5 text-[10px] font-black uppercase tracking-wider text-slate-500">Scheduled</th>
+                  <th class="px-4 py-2.5 text-[10px] font-black uppercase tracking-wider text-slate-500">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @if (loading()) {
+                  <tr><td colspan="4" class="px-4 py-10 text-center text-slate-400">Loading live visit data...</td></tr>
+                } @else if (upcomingVisits().length === 0) {
+                  <tr><td colspan="4" class="px-4 py-10 text-center font-semibold text-slate-400">No upcoming visits scheduled.</td></tr>
+                } @else {
+                  @for (visit of upcomingVisits(); track visit.id) {
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3 whitespace-nowrap">
+                        <p class="font-bold text-slate-900">{{ visit.title }}</p>
+                        <p class="text-[10px] font-semibold text-slate-400">{{ visit.client?.name || visit.visitor?.fullName || 'General Visit' }}</p>
+                      </td>
+                      <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ visit.host?.name || '—' }}</td>
+                      <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">{{ visit.scheduledStart | date:'medium' }}</td>
+                      <td class="px-4 py-3 whitespace-nowrap">
+                        <span class="inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase" [ngClass]="statusClass(visit.status)">
+                          {{ (visit.status || '').replace('_', ' ') }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Host Leaderboard & Follow-ups -->
+        <div class="space-y-4 lg:col-span-4">
+          <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+            <h2 class="border-b border-slate-100 pb-3 text-base font-black text-slate-900">Top Hosts</h2>
+            <div class="mt-3 space-y-2.5">
+              @if (hostBreakdown().length === 0) {
+                <p class="py-6 text-center text-xs font-semibold text-slate-400">No host activity recorded yet.</p>
+              } @else {
+                @for (item of hostBreakdown(); track item.hostName) {
+                  <div class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs">
+                    <span class="font-bold text-slate-800">{{ item.hostName }}</span>
+                    <span class="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-black text-teal-800">{{ item.count }} visits</span>
                   </div>
-                </td>
-                <td class="px-6 py-4">
-                  <span class="px-2 py-1 bg-slate-100 text-xs font-medium rounded-full text-slate-700">{{ visitor.company }}</span>
-                </td>
-                <td class="px-6 py-4">
-                  <span class="font-medium text-slate-900">{{ visitor.hostName }}</span>
-                </td>
-                <td class="px-6 py-4">
-                  <span class="px-3 py-1 rounded-full text-xs font-bold" 
-                        [ngClass]="{
-                          'bg-green-100 text-green-800': visitor.status === 'checked-in',
-                          'bg-blue-100 text-blue-800': visitor.status === 'pending',
-                          'bg-slate-100 text-slate-800': visitor.status === 'checked-out'
-                        }">
-                    {{ visitor.status | titlecase }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 text-sm text-slate-600">
-                  {{ visitor.checkInTime | date:'short' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                }
+              }
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+            <h2 class="border-b border-slate-100 pb-3 text-base font-black text-slate-900">Due Follow-Ups</h2>
+            <p class="mt-2 text-2xl font-black text-rose-600">{{ summary().overdueFollowUps }}</p>
+            <p class="mt-1 text-xs font-medium text-slate-500">Overdue follow-up tasks across active visits</p>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   `,
-  styles: [`
-    .card {
-      @apply bg-white rounded-md border border-slate-200 shadow-sm overflow-hidden;
-    }
-  `]
 })
-export class VisitDashboardComponent {
-  stats = signal({ today: 23, active: 5, pending: 12, total: 156 });
-  recentVisitors = signal<Array<{ name: string; email?: string; company?: string; hostName?: string; status?: string; checkInTime?: string }>>([]);
+export class VisitDashboardComponent implements OnInit {
+  private readonly visitService = inject(VisitManagementService);
+
+  readonly loading = signal(true);
+  readonly summary = signal<VisitDashboardSummary>({
+    total: 0,
+    planned: 0,
+    inProgress: 0,
+    completed: 0,
+    pendingApproval: 0,
+    todaysVisits: 0,
+    overdueFollowUps: 0,
+    upcomingReminders: 0,
+  });
+  readonly upcomingVisits = signal<VisitRecord[]>([]);
+  readonly hostBreakdown = signal<Array<{ hostName: string; count: number }>>([]);
+
+  ngOnInit(): void {
+    this.visitService
+      .getDashboard()
+      .pipe(catchError(() => of(null as VisitDashboardResponse | null)))
+      .subscribe((res) => {
+        if (res) {
+          this.summary.set(res.summary || this.summary());
+          this.upcomingVisits.set(res.upcomingVisits || []);
+          this.hostBreakdown.set(res.hostBreakdown || []);
+        }
+        this.loading.set(false);
+      });
+  }
+
+  statusClass(status?: string): string {
+    if (status === 'completed') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+    if (status === 'in_progress') return 'bg-sky-100 text-sky-700 border-sky-200';
+    if (status === 'rejected') return 'bg-rose-100 text-rose-700 border-rose-200';
+    return 'bg-amber-100 text-amber-800 border-amber-200';
+  }
 }

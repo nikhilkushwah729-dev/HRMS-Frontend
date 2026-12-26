@@ -112,7 +112,7 @@ interface HolidayCalendarItem {
   ],
   template: `
     <div class="ess-clean-panel min-h-full w-full">
-      <div class="w-full space-y-5 m-2 p-2 sm:p-3">
+      <div class="mx-auto w-full max-w-[1440px] space-y-5 px-3 py-3 sm:px-4 sm:py-4">
         <app-ess-announcements [announcements]="announcements()" [announcement]="announcements()[0]"></app-ess-announcements>
 
         <app-ess-greeting
@@ -125,6 +125,39 @@ interface HolidayCalendarItem {
         </app-ess-greeting>
 
         <app-ess-stats [stats]="workspaceStats()"></app-ess-stats>
+
+        <!-- Quick Workspaces Strip (Matches Angular_Web Self-Service + Admin Flow) -->
+        <section class="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:px-4 sm:py-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <p class="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Quick Workspaces</p>
+            <div class="flex flex-wrap items-center gap-1.5">
+              @if (canAccess('/attendance')) {
+                <button type="button" (click)="navigateTo('/attendance')" class="rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white transition hover:bg-slate-800">Attendance Admin</button>
+              }
+              @if (canAccess('/attendance/shift-calendar')) {
+                <button type="button" (click)="navigateTo('/attendance/shift-calendar')" class="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition hover:bg-slate-50">Shift Calendar</button>
+              }
+              @if (canAccess('/leave/balances')) {
+                <button type="button" (click)="navigateTo('/leave/balances')" class="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition hover:bg-slate-50">Leave Balances</button>
+              }
+              @if (canAccess('/employees/dashboard')) {
+                <button type="button" (click)="navigateTo('/employees/dashboard')" class="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition hover:bg-slate-50">Employees</button>
+              }
+              @if (canAccess('/reports-center')) {
+                <button type="button" (click)="navigateTo('/reports-center')" class="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition hover:bg-slate-50">Reports</button>
+              }
+            </div>
+          </div>
+          <div class="mt-2.5 flex flex-wrap items-center gap-2">
+            <button type="button" (click)="navigateTo('/self-service/attendance')" class="rounded-lg border border-cyan-200 bg-cyan-50/70 px-3 py-1.5 text-xs font-bold text-cyan-800 transition hover:bg-cyan-100">My Attendance</button>
+            <button type="button" (click)="navigateTo('/self-service/leave/apply')" class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100">Apply Leave</button>
+            <button type="button" (click)="navigateTo('/self-service/leave/short-day')" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100">Short Day</button>
+            <button type="button" (click)="navigateTo('/self-service/leave/time-off')" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100">Time Off</button>
+            <button type="button" (click)="navigateTo('/self-service/leave/flexi-holiday')" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100">Flexi Holiday</button>
+            <button type="button" (click)="navigateTo('/self-service/timesheet')" class="rounded-lg border border-violet-200 bg-violet-50/70 px-3 py-1.5 text-xs font-bold text-violet-800 transition hover:bg-violet-100">My Timesheet</button>
+            <button type="button" (click)="navigateTo('/self-service/payroll')" class="rounded-lg border border-fuchsia-200 bg-fuchsia-50/70 px-3 py-1.5 text-xs font-bold text-fuchsia-800 transition hover:bg-fuchsia-100">My Payslips</button>
+          </div>
+        </section>
 
         <div class="grid grid-cols-1 gap-5 xl:auto-rows-[168px] xl:grid-cols-12">
           <div class="min-w-0 xl:col-span-7 xl:row-span-4">
@@ -176,7 +209,7 @@ interface HolidayCalendarItem {
 
                 <app-ess-leave-balance
                   [balances]="leaveBalances()"
-                  (requestLeave)="navigateTo('/leaves')"
+                  (requestLeave)="navigateTo('/self-service/leave/apply')"
                   class="block h-full min-h-[175px]">
                 </app-ess-leave-balance>
               </div>
@@ -192,7 +225,7 @@ interface HolidayCalendarItem {
           <div class="min-w-0 xl:col-span-8 xl:row-span-3">
               <app-ess-requests-ledger
                 [requests]="myLeaveRequests()"
-                (viewAll)="navigateTo('/leaves')"
+                (viewAll)="navigateTo('/self-service/leave')"
                 class="block h-full min-h-[390px]">
               </app-ess-requests-ledger>
           </div>

@@ -6,33 +6,21 @@ import { AuthService } from '../../core/services/auth.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { TimesheetFilters, TimesheetRecord, TimesheetService } from '../../core/services/timesheet.service';
 import { ToastService } from '../../core/services/toast.service';
+import { TimesheetTopStripComponent } from './timesheet-top-strip.component';
 
 @Component({
   selector: 'app-timesheet-management',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TimesheetTopStripComponent],
   template: `
     <div class="space-y-6">
-      <section class="rounded-md border border-slate-200 bg-white p-5 sm:p-6">
-        <div class="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-          <div class="max-w-3xl">
-            <p class="text-xs font-bold uppercase tracking-[0.24em] text-violet-600">Admin / Manager Timesheet</p>
-            <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Timesheet Management</h1>
-            <p class="mt-3 text-sm leading-6 text-slate-600">
-              Review all scoped timesheets, compare team effort, monitor pending approvals, and export timesheet data for reporting.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap gap-3">
-            <a routerLink="/timesheet/pending" class="inline-flex items-center justify-center rounded-md border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
-              Pending Queue
-            </a>
-            <a routerLink="/timesheet/reports" class="inline-flex items-center justify-center rounded-md bg-violet-600 px-4 py-3 text-sm font-bold text-white hover:bg-violet-700">
-              View Reports
-            </a>
-          </div>
-        </div>
-      </section>
+      <div class="sticky top-0 z-20">
+        <app-timesheet-top-strip
+          activeRoute="/timesheet"
+          title="Timesheet Management"
+          subtitle="Review all scoped timesheets, compare team effort, monitor pending approvals, and export reporting data."
+        ></app-timesheet-top-strip>
+      </div>
 
       @if (!canManage()) {
         <section class="rounded-md border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">

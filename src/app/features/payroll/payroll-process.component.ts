@@ -17,33 +17,22 @@ import {
 } from '../../core/services/payroll.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { ToastService } from '../../core/services/toast.service';
+import { PayrollTopStripComponent } from './payroll-top-strip.component';
 
 @Component({
   selector: 'app-payroll-process',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PayrollTopStripComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
-      <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div>
-            <p class="text-[11px] font-black uppercase tracking-[0.24em] text-fuchsia-600">Process Payroll</p>
-            <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Run monthly payroll with attendance and leave integration</h1>
-            <p class="mt-2 max-w-3xl text-sm text-slate-500">
-              Process payroll month by month, apply LOP and half-day impact, include overtime and incentives, then generate employee payslips before the cycle is locked.
-            </p>
-          </div>
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <a routerLink="/payroll/manage" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50">
-              Payroll Dashboard
-            </a>
-            <a routerLink="/payroll/structure" class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-black text-white transition hover:bg-slate-800">
-              Salary Structure
-            </a>
-          </div>
-        </div>
-      </section>
+      <div class="sticky top-0 z-20">
+        <app-payroll-top-strip
+          activeRoute="/payroll/process"
+          title="Process Payroll"
+          subtitle="Run monthly payroll with LOP, half-day impact, overtime, and payslip generation."
+        ></app-payroll-top-strip>
+      </div>
 
       @if (loading()) {
         <div class="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm font-semibold text-slate-500 shadow-sm">

@@ -701,6 +701,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'visit-management/dashboard',
+        loadComponent: () =>
+          import('./features/visit-management/visit-dashboard/visit-dashboard.component').then(
+            (m) => m.VisitDashboardComponent,
+          ),
+      },
+      {
         path: 'platform',
         canActivate: [superAdminGuard],
         loadComponent: () =>
