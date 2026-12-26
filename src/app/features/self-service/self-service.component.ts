@@ -557,9 +557,8 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
     { key: 'present', label: this.t('selfService.present'), dotClass: 'bg-emerald-500', chipClass: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
     { key: 'absent', label: this.t('selfService.absent'), dotClass: 'bg-red-500', chipClass: 'border-red-200 bg-red-50 text-red-700' },
     { key: 'late', label: this.t('selfService.late'), dotClass: 'bg-amber-500', chipClass: 'border-amber-200 bg-amber-50 text-amber-700' },
-    { key: 'half_day', label: 'Half Day', dotClass: 'bg-orange-500', chipClass: 'border-orange-200 bg-orange-50 text-orange-700' },
-    { key: 'first_half', label: 'First Half', dotClass: 'bg-cyan-500', chipClass: 'border-cyan-200 bg-cyan-50 text-cyan-700' },
-    { key: 'second_half', label: 'Second Half', dotClass: 'bg-indigo-500', chipClass: 'border-indigo-200 bg-indigo-50 text-indigo-700' },
+    { key: 'first_half', label: 'First Half', dotClass: 'bg-violet-500', chipClass: 'border-violet-200 bg-violet-50 text-violet-700' },
+    { key: 'second_half', label: 'Second Half', dotClass: 'bg-emerald-500', chipClass: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
     { key: 'leave', label: this.t('selfService.leave'), dotClass: 'bg-violet-500', chipClass: 'border-violet-200 bg-violet-50 text-violet-700' },
     { key: 'holiday', label: this.t('selfService.holiday'), dotClass: 'bg-sky-500', chipClass: 'border-sky-200 bg-sky-50 text-sky-700' },
     { key: 'weekend', label: this.t('selfService.off'), dotClass: 'bg-slate-400', chipClass: 'border-slate-200 bg-slate-50 text-slate-500' }
@@ -1128,14 +1127,25 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
         };
       }
       if (leave.durationType === 'half_day') {
-        return {
-          statusKey: 'half_day',
-          label: 'Half Day Leave',
-          sublabel: `${leaveName} (Half Day)${punchSuffix}`,
-          dotClass: 'bg-orange-500',
-          chipClass: 'border-orange-200 bg-orange-50/90 text-orange-700',
-          cardClass: 'border-orange-100 bg-gradient-to-br from-orange-50/95 to-white'
-        };
+        const checkInHour = att?.check_in ? new Date(att.check_in).getHours() : NaN;
+        const isFirstHalf = Number.isFinite(checkInHour) ? checkInHour >= 13 : true;
+        return isFirstHalf
+          ? {
+              statusKey: 'first_half',
+              label: 'First Half Leave',
+              sublabel: `${leaveName} (First Half)${punchSuffix}`,
+              dotClass: 'bg-violet-500',
+              chipClass: 'border-violet-200 bg-violet-50/90 text-violet-700',
+              cardClass: 'border-violet-100 bg-gradient-to-br from-violet-50/95 to-white'
+            }
+          : {
+              statusKey: 'second_half',
+              label: 'Second Half Leave',
+              sublabel: `${leaveName} (Second Half)${punchSuffix}`,
+              dotClass: 'bg-emerald-500',
+              chipClass: 'border-emerald-200 bg-emerald-50/90 text-emerald-700',
+              cardClass: 'border-emerald-100 bg-gradient-to-br from-emerald-50/95 to-white'
+            };
       }
       return {
         statusKey: 'leave',
@@ -1191,16 +1201,33 @@ export class SelfServiceComponent implements OnInit, OnDestroy {
         };
       }
       if (normalizedStatus === 'half_day' || att.is_half_day) {
-        return {
-          statusKey: 'half_day',
-          label: 'Half Day',
-          sublabel: att.check_in
-            ? this.t('selfService.calendar.entryAt', { time: new Date(att.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
-            : 'Half day attendance recorded',
-          dotClass: 'bg-orange-500',
-          chipClass: 'border-orange-200 bg-orange-50/90 text-orange-700',
-          cardClass: 'border-orange-100 bg-gradient-to-br from-orange-50/95 to-white'
-        };
+        const lowerNotes = String(att.notes || '').toLowerCase();
+        const checkInHour = att.check_in ? new Date(att.check_in).getHours() : NaN;
+        const isSecondHalf =
+          lowerNotes.includes('second_half') ||
+          lowerNotes.includes('second half') ||
+          (!lowerNotes.includes('first_half') && !lowerNotes.includes('first half') && Number.isFinite(checkInHour) && checkInHour < 13);
+        return isSecondHalf
+          ? {
+              statusKey: 'second_half',
+              label: 'Second Half',
+              sublabel: att.check_in
+                ? this.t('selfService.calendar.entryAt', { time: new Date(att.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
+                : 'Second half off',
+              dotClass: 'bg-emerald-500',
+              chipClass: 'border-emerald-200 bg-emerald-50/90 text-emerald-700',
+              cardClass: 'border-emerald-100 bg-gradient-to-br from-emerald-50/95 to-white'
+            }
+          : {
+              statusKey: 'first_half',
+              label: 'First Half',
+              sublabel: att.check_in
+                ? this.t('selfService.calendar.entryAt', { time: new Date(att.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
+                : 'First half off',
+              dotClass: 'bg-violet-500',
+              chipClass: 'border-violet-200 bg-violet-50/90 text-violet-700',
+              cardClass: 'border-violet-100 bg-gradient-to-br from-violet-50/95 to-white'
+            };
       }
       if (normalizedStatus === 'holiday') {
         return {

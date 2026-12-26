@@ -223,11 +223,6 @@ export class EssCalendarComponent {
         return {
           background: 'linear-gradient(to right, #10b981 0%, #10b981 49%, #ffffff 49%, #ffffff 51%, #8b5cf6 51%, #8b5cf6 100%)',
         };
-      case 'half_day':
-        // General Half Day (left: emerald working | right: orange half-day)
-        return {
-          background: 'linear-gradient(to right, #10b981 0%, #10b981 49%, #ffffff 49%, #ffffff 51%, #f97316 51%, #f97316 100%)',
-        };
       default:
         return null;
     }
@@ -239,8 +234,6 @@ export class EssCalendarComponent {
         return { background: 'linear-gradient(to right, #8b5cf6 50%, #10b981 50%)' };
       case 'second_half':
         return { background: 'linear-gradient(to right, #10b981 50%, #8b5cf6 50%)' };
-      case 'half_day':
-        return { background: 'linear-gradient(to right, #10b981 50%, #f97316 50%)' };
       default:
         return null;
     }
@@ -265,7 +258,6 @@ export class EssCalendarComponent {
       case 'absent':
         baseClass = 'bg-red-500 text-white';
         break;
-      case 'half_day':
       case 'first_half':
       case 'second_half':
         baseClass = 'text-white shadow-sm';

@@ -94,9 +94,9 @@ import {
                   </span>
                 }
                 <span class="relative z-[1] drop-shadow-[0_1px_1px_rgba(15,23,42,0.45)]">{{ cell.dayNumber }}</span>
-                @if (cell.statusKey === 'first_half' || cell.statusKey === 'second_half' || cell.statusKey === 'half_day') {
+                @if (cell.statusKey === 'first_half' || cell.statusKey === 'second_half') {
                   <span class="relative z-[1] mt-0.5 hidden text-[8px] font-black uppercase tracking-tight opacity-95 drop-shadow-[0_1px_1px_rgba(15,23,42,0.5)] sm:block">
-                    {{ cell.statusKey === 'first_half' ? '1st' : cell.statusKey === 'second_half' ? '2nd' : 'HD' }}
+                    {{ cell.statusKey === 'first_half' ? '1st' : '2nd' }}
                   </span>
                 } @else if (cell.record?.check_in && cell.statusKey === 'late') {
                   <span class="relative z-[1] mt-0.5 hidden text-[9px] font-semibold opacity-85 sm:block">L</span>

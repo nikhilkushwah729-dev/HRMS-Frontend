@@ -134,7 +134,6 @@ export const SELF_ATTENDANCE_LEGEND: Array<{ key: SelfAttendanceStatusKey; label
   { key: 'present', label: 'Present', dotClass: 'bg-emerald-500' },
   { key: 'absent', label: 'Absent', dotClass: 'bg-rose-500' },
   { key: 'late', label: 'Late', dotClass: 'bg-amber-400' },
-  { key: 'half_day', label: 'Half Day', dotClass: 'bg-orange-500', splitStyle: 'linear-gradient(to right, #10b981 50%, #f97316 50%)' },
   { key: 'first_half', label: 'First Half', dotClass: 'bg-violet-500', splitStyle: 'linear-gradient(to right, #8b5cf6 50%, #10b981 50%)' },
   { key: 'second_half', label: 'Second Half', dotClass: 'bg-emerald-500', splitStyle: 'linear-gradient(to right, #10b981 50%, #8b5cf6 50%)' },
   { key: 'leave', label: 'Leave', dotClass: 'bg-violet-500' },
@@ -152,10 +151,6 @@ export function getSplitTileStyle(statusKey: SelfAttendanceStatusKey): Record<st
     case 'second_half':
       return {
         background: 'linear-gradient(to right, #10b981 0%, #10b981 49%, #ffffff 49%, #ffffff 51%, #8b5cf6 51%, #8b5cf6 100%)',
-      };
-    case 'half_day':
-      return {
-        background: 'linear-gradient(to right, #10b981 0%, #10b981 49%, #ffffff 49%, #ffffff 51%, #f97316 51%, #f97316 100%)',
       };
     default:
       return null;
@@ -295,7 +290,8 @@ export function resolveDayStatus(params: {
     if (duration === 'half_day') {
       if (session === 'first_half') return 'first_half';
       if (session === 'second_half') return 'second_half';
-      return 'half_day';
+      const checkInHour = record?.check_in ? new Date(record.check_in).getHours() : NaN;
+      return Number.isFinite(checkInHour) && checkInHour < 13 ? 'second_half' : 'first_half';
     }
     return 'leave';
   }
@@ -305,7 +301,13 @@ export function resolveDayStatus(params: {
     if (rawStatus === 'holiday') return 'holiday';
     if (rawStatus === 'weekend') return 'weekend';
     if (rawStatus === 'on_leave') return 'leave';
-    if (rawStatus === 'half_day' || record.is_half_day) return 'half_day';
+    if (rawStatus === 'half_day' || record.is_half_day) {
+      const lowerNotes = String(record.notes || '').toLowerCase();
+      if (lowerNotes.includes('first_half') || lowerNotes.includes('first half')) return 'first_half';
+      if (lowerNotes.includes('second_half') || lowerNotes.includes('second half')) return 'second_half';
+      const checkInHour = record.check_in ? new Date(record.check_in).getHours() : NaN;
+      return Number.isFinite(checkInHour) && checkInHour < 13 ? 'second_half' : 'first_half';
+    }
     if (rawStatus === 'absent') return 'absent';
     if (rawStatus === 'late' || record.is_late) return 'late';
     if (rawStatus === 'present') return 'present';
