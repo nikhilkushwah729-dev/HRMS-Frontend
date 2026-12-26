@@ -15,34 +15,30 @@ import {
 } from '../../core/services/leave.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AiEmployeeAssistantService, AiLeaveRecommendationResponse } from '../../core/services/ai-employee-assistant.service';
+import { LeaveTopStripComponent } from './leave-top-strip.component';
 
 type LeaveStatusFilter = 'all' | LeaveRequest['status'];
 
 @Component({
   selector: 'app-leave-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, DatePipe],
+  imports: [CommonModule, FormsModule, RouterModule, DatePipe, LeaveTopStripComponent],
   template: `
-    <div class="space-y-6">
-      <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div>
-            <p class="text-[11px] font-black uppercase tracking-[0.24em] text-emerald-600">Leave Management</p>
-            <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Manage leave operations without mixing employee self service</h1>
-            <p class="mt-2 max-w-3xl text-sm text-slate-500">
-              Review leave requests, apply filters by employee and organization structure, approve or reject with comments, and keep leave data ready for payroll and reporting.
-            </p>
-          </div>
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <a routerLink="/leave/settings" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50">
-              Leave Settings
-            </a>
-            <button type="button" (click)="exportCsv()" class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-black text-white transition hover:bg-slate-800">
-              Export CSV
-            </button>
-          </div>
-        </div>
-      </section>
+    <div class="mx-auto max-w-[1440px] space-y-5">
+      <div class="sticky top-0 z-20">
+        <app-leave-top-strip
+          mode="admin"
+          activeRoute="/leave"
+          title="Leave Dashboard"
+          ctaLabel="Leave Settings"
+          ctaRoute="/leave/settings"
+        ></app-leave-top-strip>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" (click)="exportCsv()" class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-black text-white transition hover:bg-slate-800">
+          Export CSV
+        </button>
+      </div>
 
       @if (loading()) {
         <div class="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm font-semibold text-slate-500 shadow-sm">

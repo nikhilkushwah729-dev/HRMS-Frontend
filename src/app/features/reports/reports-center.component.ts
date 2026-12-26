@@ -200,12 +200,35 @@ export class ReportsCenterComponent implements OnInit {
     return groups.sort((a, b) => a.name.localeCompare(b.name));
   });
 
-  ngOnInit() {}
+  private readonly favStorageKey = 'hrms_favorite_reports';
+
+  ngOnInit() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.favStorageKey) || 'null');
+      if (Array.isArray(saved)) {
+        const favSet = new Set<string>(saved.map((id) => String(id)));
+        this.reports.update((items) => items.map((i) => ({ ...i, isFavorite: favSet.has(i.id) })));
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
 
   toggleFavorite(report: ReportItem) {
-    this.reports.update(items => items.map(i =>
-      i.id === report.id ? { ...i, isFavorite: !i.isFavorite } : i
-    ));
+    this.reports.update((items) => {
+      const next = items.map((i) =>
+        i.id === report.id ? { ...i, isFavorite: !i.isFavorite } : i,
+      );
+      try {
+        localStorage.setItem(
+          this.favStorageKey,
+          JSON.stringify(next.filter((i) => i.isFavorite).map((i) => i.id)),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
   }
 
   reportRoute(report: ReportItem): string[] {

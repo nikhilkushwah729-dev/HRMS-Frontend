@@ -9,30 +9,21 @@ import {
   LeaveTypeBalance,
 } from '../../core/services/leave.service';
 import { ToastService } from '../../core/services/toast.service';
+import { LeaveTopStripComponent } from './leave-top-strip.component';
 
 @Component({
   selector: 'app-self-service-leave-apply',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, LeaveTopStripComponent],
   template: `
-    <div class="mx-auto max-w-6xl space-y-6">
-      <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Apply Leave</p>
-            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Create a new leave request</h1>
-            <p class="mt-1 max-w-2xl text-xs text-slate-500">
-              Select your leave type, duration, dates, optional attachment, and reason.
-            </p>
-          </div>
-          <a
-            routerLink="/self-service/leave"
-            class="inline-flex items-center justify-center rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 shadow-xs"
-          >
-            Back to My Leaves
-          </a>
-        </div>
-      </section>
+    <div class="mx-auto max-w-[1440px] space-y-5">
+      <div class="sticky top-0 z-20">
+        <app-leave-top-strip
+          mode="self"
+          activeRoute="/self-service/leave/apply"
+          title="Apply Leave"
+        ></app-leave-top-strip>
+      </div>
 
       <section class="grid gap-6 xl:grid-cols-[1fr_360px]">
         <form [formGroup]="form" (ngSubmit)="submit()" class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">

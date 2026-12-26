@@ -215,6 +215,36 @@ export const routes: Routes = [
         },
       },
       {
+        path: 'self-service/leave/short-day',
+        loadComponent: () =>
+          import('./features/leaves/self-short-day-leave.component').then(
+            (m) => m.SelfShortDayLeaveComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+        },
+      },
+      {
+        path: 'self-service/leave/time-off',
+        loadComponent: () =>
+          import('./features/leaves/self-time-off.component').then(
+            (m) => m.SelfTimeOffComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+        },
+      },
+      {
+        path: 'self-service/leave/flexi-holiday',
+        loadComponent: () =>
+          import('./features/leaves/self-flexi-holiday.component').then(
+            (m) => m.SelfFlexiHolidayComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+        },
+      },
+      {
         path: 'self-service/payroll',
         loadComponent: () =>
           import('./features/payroll/self-service-payroll.component').then(
@@ -301,6 +331,29 @@ export const routes: Routes = [
               ),
           },
           {
+            path: 'dashboard',
+            loadComponent: () =>
+              import('@features/employees/employee-dashboard.component').then(
+                (m) => m.EmployeeDashboardComponent,
+              ),
+          },
+          {
+            path: 'onboarded',
+            loadComponent: () =>
+              import('@features/employees/employee-stage-view.component').then(
+                (m) => m.EmployeeStageViewComponent,
+              ),
+            data: { employeeStage: 'onboarded' },
+          },
+          {
+            path: 'offboarded',
+            loadComponent: () =>
+              import('@features/employees/employee-stage-view.component').then(
+                (m) => m.EmployeeStageViewComponent,
+              ),
+            data: { employeeStage: 'offboarded' },
+          },
+          {
             path: 'add',
             loadComponent: () =>
               import('@features/employees/add-employee.component').then(
@@ -340,8 +393,72 @@ export const routes: Routes = [
       {
         path: 'attendance',
         loadComponent: () =>
-          import('./features/admin/admin-attendance-management.component').then(
-            (m) => m.AdminAttendanceManagementComponent,
+          import('@features/attendance/admin/admin-attendance-dashboard.component').then(
+            (m) => m.AdminAttendanceDashboardComponent,
+          ),
+        data: { permission: 'attendance.team.view' },
+      },
+      {
+        path: 'attendance/list/all',
+        loadComponent: () =>
+          import('@features/attendance/admin/admin-attendance-tabs.component').then(
+            (m) => m.AdminAttendanceTabsComponent,
+          ),
+        data: { permission: 'attendance.team.view', attendanceTab: 'all' },
+      },
+      {
+        path: 'attendance/list/late',
+        loadComponent: () =>
+          import('@features/attendance/admin/admin-attendance-tabs.component').then(
+            (m) => m.AdminAttendanceTabsComponent,
+          ),
+        data: { permission: 'attendance.team.view', attendanceTab: 'late' },
+      },
+      {
+        path: 'attendance/list/early',
+        loadComponent: () =>
+          import('@features/attendance/admin/admin-attendance-tabs.component').then(
+            (m) => m.AdminAttendanceTabsComponent,
+          ),
+        data: { permission: 'attendance.team.view', attendanceTab: 'early' },
+      },
+      {
+        path: 'attendance/list/not-reported',
+        loadComponent: () =>
+          import('@features/attendance/admin/admin-attendance-tabs.component').then(
+            (m) => m.AdminAttendanceTabsComponent,
+          ),
+        data: { permission: 'attendance.team.view', attendanceTab: 'not-reported' },
+      },
+      {
+        path: 'attendance/list/overtime',
+        loadComponent: () =>
+          import('@features/attendance/admin/admin-attendance-tabs.component').then(
+            (m) => m.AdminAttendanceTabsComponent,
+          ),
+        data: { permission: 'attendance.team.view', attendanceTab: 'overtime' },
+      },
+      {
+        path: 'attendance/list/pending',
+        loadComponent: () =>
+          import('@features/attendance/admin/admin-attendance-tabs.component').then(
+            (m) => m.AdminAttendanceTabsComponent,
+          ),
+        data: { permission: 'attendance.team.view', attendanceTab: 'pending' },
+      },
+      {
+        path: 'attendance/list/disapproved',
+        loadComponent: () =>
+          import('@features/attendance/admin/admin-attendance-tabs.component').then(
+            (m) => m.AdminAttendanceTabsComponent,
+          ),
+        data: { permission: 'attendance.team.view', attendanceTab: 'disapproved' },
+      },
+      {
+        path: 'attendance/shift-calendar',
+        loadComponent: () =>
+          import('@features/attendance/admin/admin-shift-calendar.component').then(
+            (m) => m.AdminShiftCalendarComponent,
           ),
         data: { permission: 'attendance.team.view' },
       },
@@ -470,6 +587,72 @@ export const routes: Routes = [
           ),
         data: {
           permission: 'leave.view',
+        },
+      },
+      {
+        path: 'leave/requests',
+        loadComponent: () =>
+          import('./features/leaves/admin-leave-workspace.component').then(
+            (m) => m.AdminLeaveWorkspaceComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+          leaveViewMode: 'requests',
+        },
+      },
+      {
+        path: 'leave/on-leave',
+        loadComponent: () =>
+          import('./features/leaves/admin-leave-workspace.component').then(
+            (m) => m.AdminLeaveWorkspaceComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+          leaveViewMode: 'on-leave',
+        },
+      },
+      {
+        path: 'leave/short-day',
+        loadComponent: () =>
+          import('./features/leaves/admin-leave-workspace.component').then(
+            (m) => m.AdminLeaveWorkspaceComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+          leaveViewMode: 'short-day',
+        },
+      },
+      {
+        path: 'leave/time-off',
+        loadComponent: () =>
+          import('./features/leaves/admin-leave-workspace.component').then(
+            (m) => m.AdminLeaveWorkspaceComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+          leaveViewMode: 'time-off',
+        },
+      },
+      {
+        path: 'leave/comp-off',
+        loadComponent: () =>
+          import('./features/leaves/admin-leave-workspace.component').then(
+            (m) => m.AdminLeaveWorkspaceComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+          leaveViewMode: 'comp-off',
+        },
+      },
+      {
+        path: 'leave/balances',
+        loadComponent: () =>
+          import('./features/leaves/admin-leave-workspace.component').then(
+            (m) => m.AdminLeaveWorkspaceComponent,
+          ),
+        data: {
+          permission: 'leave.view',
+          leaveViewMode: 'balances',
         },
       },
       {

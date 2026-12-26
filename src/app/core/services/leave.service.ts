@@ -4,6 +4,26 @@ import { Observable, catchError, map, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuditLogService, AuditAction, AuditModule } from './audit-log.service';
 
+export interface EmployeeLeaveBalanceRow {
+    employeeId: number;
+    employeeCode: string;
+    employeeName: string;
+    department: string;
+    year: number;
+    totalAllocated: number;
+    totalUsed: number;
+    totalRemaining: number;
+    balances: Array<{
+        leaveTypeId: number;
+        typeName: string;
+        isPaid: boolean;
+        color: string;
+        total: number;
+        used: number;
+        remaining: number;
+    }>;
+}
+
 export interface LeaveRequest {
     id: number;
     employeeId: number;
@@ -279,8 +299,9 @@ export class LeaveService {
         );
     }
 
-    getLeaveHistory(): Observable<LeaveRequest[]> {
-        return this.http.get<any>(`${this.apiUrl}/leaves`).pipe(
+    getLeaveHistory(options?: { self?: boolean }): Observable<LeaveRequest[]> {
+        const query = options?.self ? '?self=true' : '';
+        return this.http.get<any>(`${this.apiUrl}/leaves${query}`).pipe(
             map((res) => this.extractList<any>(res).map((item) => this.normalizeLeaveRequest(item)))
         );
     }
@@ -436,8 +457,36 @@ export class LeaveService {
         );
     }
 
-    withdrawLeave(id: number): Observable<LeaveRequest> {
-        return this.updateLeaveStatus(id, 'cancelled');
+    withdrawLeave(id: number, reason?: string): Observable<LeaveRequest> {
+        return this.http.post<any>(`${this.apiUrl}/leaves/${id}/withdraw`, reason ? { reason } : {}).pipe(
+            map((res) => this.normalizeLeaveRequest(res?.data ?? res)),
+            tap((updatedLeave) => {
+                this.auditLogService.logAction(
+                    AuditAction.UPDATE,
+                    AuditModule.LEAVES,
+                    {
+                        entityName: 'Leave Request',
+                        entityId: id.toString(),
+                        oldValues: { status: 'pending' },
+                        newValues: {
+                            status: updatedLeave.status,
+                            reason: reason || 'Withdrawn by employee'
+                        }
+                    }
+                ).subscribe();
+            })
+        );
+    }
+
+    /**
+     * Get organization-wide leave balances matrix (Admin / Approver)
+     */
+    getAllEmployeeBalances(year?: number): Observable<EmployeeLeaveBalanceRow[]> {
+        const params = year ? `?year=${year}` : '';
+        return this.http.get<any>(`${this.apiUrl}/leaves/balances/all${params}`).pipe(
+            map((res) => (Array.isArray(res?.data) ? res.data : [])),
+            catchError(() => of([]))
+        );
     }
 
     // ============ LEAVE BALANCES ============

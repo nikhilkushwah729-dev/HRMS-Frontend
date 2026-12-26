@@ -1,6 +1,6 @@
 import { CommonModule, DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterModule } from '@angular/router';
+import { RouterModule } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
   LeaveRequest,
@@ -9,6 +9,7 @@ import {
 } from '../../core/services/leave.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatLocalIsoDate, buildLocalIsoDate } from '../../core/utils/date-utils';
+import { LeaveTopStripComponent } from './leave-top-strip.component';
 
 type CalendarCell = {
   day: number | null;
@@ -19,34 +20,18 @@ type CalendarCell = {
 @Component({
   selector: 'app-self-service-leave',
   standalone: true,
-  imports: [CommonModule, RouterModule, DatePipe],
+  imports: [CommonModule, RouterModule, DatePipe, LeaveTopStripComponent],
   template: `
-    <div class="space-y-6">
-      <section class="rounded-md border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <p class="text-[11px] font-black uppercase tracking-[0.24em] text-emerald-600">Self Service Leave</p>
-            <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Manage your leave without leaving self service</h1>
-            <p class="mt-2 max-w-2xl text-sm text-slate-500">
-              Apply for leave, track approvals, view balances, and monitor upcoming approved days off from one dedicated employee workspace.
-            </p>
-          </div>
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <a
-              routerLink="/self-service/leave/apply"
-              class="inline-flex items-center justify-center rounded-md bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-100 transition hover:bg-emerald-700"
-            >
-              Apply Leave
-            </a>
-            <a
-              routerLink="/self-service/requests/time-off"
-              class="inline-flex items-center justify-center rounded-md border border-slate-200 px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50"
-            >
-              Open Request Ledger
-            </a>
-          </div>
-        </div>
-      </section>
+    <div class="mx-auto max-w-[1440px] space-y-5">
+      <div class="sticky top-0 z-20">
+        <app-leave-top-strip
+          mode="self"
+          activeRoute="/self-service/leave"
+          title="My Leave"
+          ctaLabel="Apply Leave"
+          ctaRoute="/self-service/leave/apply"
+        ></app-leave-top-strip>
+      </div>
 
       @if (loading()) {
         <div class="rounded-md border border-slate-200 bg-white px-6 py-10 text-center text-sm font-semibold text-slate-500 shadow-sm">
@@ -263,14 +248,13 @@ type CalendarCell = {
               <p class="mt-1 text-sm text-slate-500">Separate employee request shortcuts for short day, under-time, WFH, and outdoor duty.</p>
               <div class="mt-4 grid gap-3 sm:grid-cols-2">
                 @for (shortcut of requestShortcuts; track shortcut.label) {
-                  <button
-                    type="button"
-                    (click)="openShortcut(shortcut.kind)"
-                    class="rounded-md border border-slate-200 bg-slate-50 px-4 py-4 text-left transition hover:border-emerald-200 hover:bg-emerald-50/40"
+                  <a
+                    [routerLink]="shortcut.route"
+                    class="block rounded-md border border-slate-200 bg-slate-50 px-4 py-4 text-left transition hover:border-emerald-200 hover:bg-emerald-50/40"
                   >
                     <p class="text-sm font-black text-slate-900">{{ shortcut.label }}</p>
                     <p class="mt-1 text-xs text-slate-500">{{ shortcut.helper }}</p>
-                  </button>
+                  </a>
                 }
               </div>
             </article>
@@ -282,7 +266,6 @@ type CalendarCell = {
 })
 export class SelfServiceLeaveComponent {
   private readonly leaveService = inject(LeaveService);
-  private readonly router = inject(Router);
   private readonly toastService = inject(ToastService);
 
   readonly loading = signal(true);
@@ -293,10 +276,10 @@ export class SelfServiceLeaveComponent {
   readonly monthCursor = signal(new Date());
   readonly weekLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   readonly requestShortcuts = [
-    { label: 'Short Day', kind: 'short-day', helper: 'Raise a short day leave or partial day exception.' },
-    { label: 'Under-time', kind: 'under-time', helper: 'Request under-time approval for an early departure.' },
-    { label: 'WFH', kind: 'wfh', helper: 'Submit a work from home request linked to leave workflow.' },
-    { label: 'Outdoor Duty', kind: 'outdoor-duty', helper: 'Raise field duty or outdoor movement request.' },
+    { label: 'Short Day Leave', kind: 'short-day', route: '/self-service/leave/short-day', helper: 'Apply half-day session leave (First / Second Half).' },
+    { label: 'Time Off', kind: 'time-off', route: '/self-service/leave/time-off', helper: 'Request short hours off for appointments or personal work.' },
+    { label: 'Flexi Holiday', kind: 'flexi-holiday', route: '/self-service/leave/flexi-holiday', helper: 'Pick an optional holiday from the org calendar.' },
+    { label: 'Apply Full Leave', kind: 'leave', route: '/self-service/leave/apply', helper: 'Submit a regular paid, sick, or earned leave request.' },
   ] as const;
 
   readonly totalEntitlement = computed(() => this.balances().reduce((sum, item) => sum + item.total, 0));
@@ -365,7 +348,7 @@ export class SelfServiceLeaveComponent {
   private load(): void {
     this.loading.set(true);
     forkJoin({
-      requests: this.leaveService.getLeaveHistory(),
+      requests: this.leaveService.getLeaveHistory({ self: true }),
       balances: this.leaveService.getLeaveBalances(new Date().getFullYear()),
     }).subscribe({
       next: ({ requests, balances }) => {
@@ -404,14 +387,5 @@ export class SelfServiceLeaveComponent {
   shiftMonth(delta: number): void {
     const current = this.monthCursor();
     this.monthCursor.set(new Date(current.getFullYear(), current.getMonth() + delta, 1));
-  }
-
-  openShortcut(kind: 'short-day' | 'under-time' | 'wfh' | 'outdoor-duty'): void {
-    this.router.navigate(['/self-service/requests/time-off'], {
-      queryParams: {
-        source: 'self-service-leave',
-        requestKind: kind,
-      },
-    });
   }
 }

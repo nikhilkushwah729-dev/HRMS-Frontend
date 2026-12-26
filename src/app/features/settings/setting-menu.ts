@@ -104,6 +104,24 @@ export const getSettingMenu = (
           isLocked: !hasAccess,
           lockReason: !hasAccess ? 'Permission required to manage weekly off.' : undefined,
         },
+        {
+          route: '/attendance/shift-calendar',
+          path: 'settings | attendance | shift-calendar',
+          per: true,
+          label: 'Shift Calendar',
+          category: 'attendance',
+          isLocked: !hasAccess,
+          lockReason: !hasAccess ? 'Permission required to view shift calendar.' : undefined,
+        },
+        {
+          route: '/attendance/workspace?view=shift-planner',
+          path: 'settings | attendance | shift-planner',
+          per: true,
+          label: 'Shift Planner',
+          category: 'attendance',
+          isLocked: !hasAccess,
+          lockReason: !hasAccess ? 'Permission required to manage shift assignments.' : undefined,
+        },
       ],
     },
     organisation: {
@@ -131,6 +149,7 @@ export const getSettingMenu = (
       bgClass: 'bg-amber-100',
       routes: [
         { route: '/settings/leave/leave-types', path: 'settings | leave | leave-types', per: true, label: 'Leave Type', category: 'leave', isLocked: !hasAccess, lockReason: !hasAccess ? 'Permission required' : undefined },
+        { route: '/leave/balances', path: 'settings | leave | balances', per: true, label: 'Leave Balances & Comp-Off', category: 'leave', isLocked: !hasAccess, lockReason: !hasAccess ? 'Permission required' : undefined },
       ],
     },
     employee: {
@@ -140,6 +159,7 @@ export const getSettingMenu = (
       colorClass: 'text-emerald-600',
       bgClass: 'bg-emerald-100',
       routes: [
+        { route: '/employees/dashboard', path: 'settings | employee | dashboard', per: true, label: 'Employee Dashboard', category: 'employee', isLocked: !hasAccess, lockReason: !hasAccess ? 'Permission required' : undefined },
         { route: '/employees/invitations', path: 'settings | employee | onboarding', per: true, label: 'Onboarding & Invitations', category: 'employee', isLocked: !hasAccess, lockReason: !hasAccess ? 'Permission required' : undefined },
       ],
     },
@@ -172,6 +192,7 @@ export const getSettingMenu = (
       bgClass: 'bg-slate-100',
       routes: [
         { route: '/settings/import-wizard', path: 'settings | system | import-wizard', per: true, label: 'Import Wizard', category: 'system', isLocked: !hasAccess, lockReason: !hasAccess ? 'Permission required' : undefined },
+        { route: '/reports-center', path: 'settings | system | reports-center', per: true, label: 'Reports Center', category: 'system', isLocked: !hasAccess, lockReason: !hasAccess ? 'Permission required' : undefined },
       ],
     }
   };
