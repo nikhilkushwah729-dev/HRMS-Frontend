@@ -11,7 +11,7 @@ import {
   SubscriptionStatusPayload,
   SubscriptionService,
 } from '../../core/services/subscription.service';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError, finalize, take, timeout } from 'rxjs/operators';
 
 
@@ -269,12 +269,20 @@ type CheckoutStep =
           </div>
         </div>
 
-        <div class="mt-8 flex items-center justify-center gap-2 text-xs font-medium text-slate-400">
+        <div class="mt-6 flex items-center justify-center gap-2 text-xs font-medium text-slate-400">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
           </svg>
           <span>256-bit Encrypted via Razorpay</span>
         </div>
+
+        <button
+          type="button"
+          (click)="cancelCheckoutAttempt()"
+          class="mt-5 inline-flex items-center justify-center rounded-xl border border-slate-200 px-5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+        >
+          Cancel
+        </button>
       </div>
     </div>
 
@@ -1065,43 +1073,68 @@ export class BillingComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.clearPaymentLoaderTimer();
+    if (this.checkoutSub) {
+      this.checkoutSub.unsubscribe();
+      this.checkoutSub = null;
+    }
+    if (this.checkoutOpenTimer) {
+      clearTimeout(this.checkoutOpenTimer);
+      this.checkoutOpenTimer = null;
+    }
   }
+
+  private paymentLoaderMaxProgress = 40;
+  private checkoutSub: Subscription | null = null;
+  private checkoutOpenTimer: any = null;
 
   private showPaymentLoader(
     startProgress = 12,
     title = 'Processing Your Payment',
-    subtitle = 'Please wait while we securely connect to Razorpay...'
+    subtitle = 'Please wait while we securely connect to Razorpay...',
+    maxProgress = 40
   ) {
     this.clearPaymentLoaderTimer();
     this.isRedirecting = true;
     this.loaderTitle = title;
     this.loaderSubtitle = subtitle;
     this.progress = Math.max(8, startProgress);
+    this.paymentLoaderMaxProgress = Math.max(this.progress, maxProgress);
 
     this.paymentLoaderTimer = setInterval(() => {
-      if (this.progress < 40) {
-        this.progress += 3;
-      } else if (this.progress < 70) {
-        this.progress += 2;
-      } else if (this.progress < 85) {
-        this.progress += 1.2;
-      } else if (this.progress < 98) {
-        this.progress += 0.4;
-      }
-      this.progress = Math.min(98, Math.round(this.progress * 10) / 10);
-    }, 150);
+      if (this.progress >= this.paymentLoaderMaxProgress) return;
+      const remaining = this.paymentLoaderMaxProgress - this.progress;
+      const step = Math.max(0.4, remaining * 0.14);
+      this.progress = Math.min(this.paymentLoaderMaxProgress, Math.round((this.progress + step) * 10) / 10);
+    }, 180);
   }
 
-  private setPaymentLoaderProgress(value: number, title?: string, subtitle?: string) {
+  private setPaymentLoaderProgress(value: number, title?: string, subtitle?: string, nextMaxProgress?: number) {
     if (title) this.loaderTitle = title;
     if (subtitle) this.loaderSubtitle = subtitle;
     this.progress = Math.max(0, Math.min(100, Math.round(value * 10) / 10));
+    if (nextMaxProgress !== undefined) {
+      this.paymentLoaderMaxProgress = Math.max(this.progress, nextMaxProgress);
+    }
   }
 
   private hidePaymentLoader() {
     this.clearPaymentLoaderTimer();
+    if (this.checkoutOpenTimer) {
+      clearTimeout(this.checkoutOpenTimer);
+      this.checkoutOpenTimer = null;
+    }
     this.isRedirecting = false;
+    this.isSubmitting = false;
     this.progress = 0;
+  }
+
+  cancelCheckoutAttempt() {
+    if (this.checkoutSub) {
+      this.checkoutSub.unsubscribe();
+      this.checkoutSub = null;
+    }
+    this.hidePaymentLoader();
+    this.toastService.warning('Checkout cancelled. You can try again anytime.');
   }
 
   private clearPaymentLoaderTimer() {
@@ -1593,10 +1626,12 @@ export class BillingComponent implements OnInit, OnDestroy {
 
   reviewPay() {
     if (this.isSubmitting) return;
+    this.isSubmitting = true;
     this.showPaymentLoader(
       15,
       'Initiating Checkout',
-      'Calculating order total and preparing your secure transaction...'
+      'Calculating order total and preparing your secure transaction...',
+      42
     );
 
     // Determine billing cycle from user-selected duration
@@ -1623,17 +1658,32 @@ export class BillingComponent implements OnInit, OnDestroy {
       durationMonths: this.durationInputValue,
     };
 
-    this.subscriptionService.createUpgradeIntent(upgradePayload).subscribe({
-      next: (intent) => {
-        this.preOrderData = intent;
-        this.setPaymentLoaderProgress(50, 'Gateway Connected', 'Preparing secure checkout interface...');
-        setTimeout(() => void this.openRazorpay(intent), 250);
-      },
-      error: (err) => {
-        this.hidePaymentLoader();
-        this.toastService.error(this.getApiErrorMessage(err, 'Failed to initiate payment. Please try again.'));
-      }
-    });
+    if (this.checkoutSub) {
+      this.checkoutSub.unsubscribe();
+      this.checkoutSub = null;
+    }
+
+    this.checkoutSub = this.subscriptionService
+      .createUpgradeIntent(upgradePayload)
+      .pipe(timeout(20000))
+      .subscribe({
+        next: (intent) => {
+          this.checkoutSub = null;
+          this.preOrderData = intent;
+          this.setPaymentLoaderProgress(50, 'Gateway Connected', 'Preparing secure checkout interface...', 68);
+          this.checkoutOpenTimer = setTimeout(() => void this.openRazorpay(intent), 200);
+        },
+        error: (err) => {
+          this.checkoutSub = null;
+          this.hidePaymentLoader();
+          const isTimeout = err?.name === 'TimeoutError';
+          this.toastService.error(
+            isTimeout
+              ? 'Checkout request timed out. Please check your connection and try again.'
+              : this.getApiErrorMessage(err, 'Failed to initiate payment. Please try again.')
+          );
+        }
+      });
   }
 
 
@@ -1644,10 +1694,30 @@ export class BillingComponent implements OnInit, OnDestroy {
         return;
       }
 
-      const existingScript = document.getElementById('razorpay-checkout-script');
+      let settled = false;
+      const done = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(ok);
+      };
+
+      const timer = setTimeout(() => done(typeof Razorpay !== 'undefined'), 12000);
+
+      const existingScript = document.getElementById('razorpay-checkout-script') as HTMLScriptElement | null;
       if (existingScript) {
-        existingScript.addEventListener('load', () => resolve(true), { once: true });
-        existingScript.addEventListener('error', () => resolve(false), { once: true });
+        if (existingScript.getAttribute('data-loaded') === 'true') {
+          done(typeof Razorpay !== 'undefined');
+          return;
+        }
+        existingScript.addEventListener('load', () => {
+          existingScript.setAttribute('data-loaded', 'true');
+          done(typeof Razorpay !== 'undefined');
+        }, { once: true });
+        existingScript.addEventListener('error', () => {
+          existingScript.remove();
+          done(false);
+        }, { once: true });
         return;
       }
 
@@ -1655,8 +1725,14 @@ export class BillingComponent implements OnInit, OnDestroy {
       script.id = 'razorpay-checkout-script';
       script.src = 'https://checkout.razorpay.com/v1/checkout.js';
       script.async = true;
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
+      script.onload = () => {
+        script.setAttribute('data-loaded', 'true');
+        done(typeof Razorpay !== 'undefined');
+      };
+      script.onerror = () => {
+        script.remove();
+        done(false);
+      };
       document.head.appendChild(script);
     });
   }
@@ -1737,17 +1813,22 @@ export class BillingComponent implements OnInit, OnDestroy {
       }
     };
 
-    const rzp = new Razorpay(options);
-    if (typeof rzp.on === 'function') {
-      rzp.on('payment.failed', (failResp: any) => {
-        this.hidePaymentLoader();
-        const reason = failResp?.error?.description || failResp?.error?.reason || 'Payment failed';
-        this.toastService.error(`Payment failed: ${reason}`);
-      });
-    }
+    try {
+      const rzp = new Razorpay(options);
+      if (typeof rzp.on === 'function') {
+        rzp.on('payment.failed', (failResp: any) => {
+          this.hidePaymentLoader();
+          const reason = failResp?.error?.description || failResp?.error?.reason || 'Payment failed';
+          this.toastService.error(`Payment failed: ${reason}`);
+        });
+      }
 
-    rzp.open();
-    setTimeout(() => this.hidePaymentLoader(), 400);
+      rzp.open();
+      this.checkoutOpenTimer = setTimeout(() => this.hidePaymentLoader(), 400);
+    } catch (err: any) {
+      this.hidePaymentLoader();
+      this.toastService.error(err?.message || 'Unable to launch payment window. Please try again.');
+    }
   }
 
   confirmPayment(response: any, orderData: any) {

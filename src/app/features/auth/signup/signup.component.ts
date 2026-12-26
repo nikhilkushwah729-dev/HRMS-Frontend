@@ -8,12 +8,11 @@ import { COUNTRIES as countryCodes, type CountryCodeData } from '../../../core/c
 import { LanguageService } from '../../../core/services/language.service';
 
 import { UiPhoneInputComponent } from '../../../core/components/ui';
-import { AuthLanguageSwitcherComponent } from '../auth-language-switcher.component';
 
 @Component({
   selector: 'app-signup',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, UiPhoneInputComponent, AuthLanguageSwitcherComponent],
+  imports: [CommonModule, FormsModule, RouterLink, UiPhoneInputComponent],
   templateUrl: './signup.component.html',
   styleUrl: './signup.component.css'
 })

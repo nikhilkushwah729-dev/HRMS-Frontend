@@ -5,21 +5,17 @@ import { Store } from '@ngrx/store';
 import { AuthService } from '../../../core/services/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
 import * as AuthActions from '../../../core/state/auth/auth.actions';
-import { AuthLanguageSwitcherComponent } from '../auth-language-switcher.component';
 
 @Component({
   selector: 'app-oauth-callback',
   standalone: true,
-  imports: [CommonModule, AuthLanguageSwitcherComponent],
+  imports: [CommonModule],
   template: `
     <div
       class="h-[100dvh] w-full overflow-x-hidden overflow-y-auto bg-[radial-gradient(circle_at_top_right,_rgba(20,184,166,0.18),_transparent_24%),radial-gradient(circle_at_bottom_left,_rgba(245,158,11,0.16),_transparent_26%),linear-gradient(145deg,_#0f172a,_#111827_50%,_#082f49)] px-4 py-8"
     >
       <div class="mx-auto flex min-h-full w-full max-w-[980px] items-center justify-center">
       <div class="w-full max-w-xl">
-      <div class="mb-4">
-        <app-auth-language-switcher />
-      </div>
       <div
         class="w-full max-w-xl rounded-[2rem] border border-white/10 bg-white/10 p-6 text-center text-white shadow-[0_28px_90px_rgba(15,23,42,0.34)] backdrop-blur-xl sm:p-8"
       >

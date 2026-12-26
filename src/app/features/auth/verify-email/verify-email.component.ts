@@ -3,17 +3,15 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
-import { AuthLanguageSwitcherComponent } from '../auth-language-switcher.component';
 
 @Component({
   selector: 'app-verify-email',
   standalone: true,
-  imports: [CommonModule, RouterLink, AuthLanguageSwitcherComponent],
+  imports: [CommonModule, RouterLink],
   template: `
 <div class="min-h-screen bg-[radial-gradient(circle_at_top_right,_rgba(20,184,166,0.2),_transparent_25%),radial-gradient(circle_at_bottom_left,_rgba(245,158,11,0.18),_transparent_28%),linear-gradient(160deg,_#0f172a,_#111827_55%,_#083344)] px-4 py-10 text-white">
   <div class="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl items-center justify-center">
     <div class="flex w-full flex-col gap-4">
-      <app-auth-language-switcher />
       <div class="grid w-full overflow-hidden rounded-[2rem] border border-white/10 bg-white/10 shadow-[0_28px_90px_rgba(15,23,42,0.34)] backdrop-blur-xl lg:grid-cols-[1.05fr_0.95fr]">
       <section class="border-b border-white/10 p-8 lg:border-b-0 lg:border-r lg:p-12">
         <div class="mb-4">

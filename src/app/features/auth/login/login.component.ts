@@ -24,7 +24,6 @@ import {
 } from '../../../core/constants/countries';
 
 import { UiPhoneInputComponent } from '../../../core/components/ui';
-import { AuthLanguageSwitcherComponent } from '../auth-language-switcher.component';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
@@ -35,7 +34,7 @@ import {
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, UiPhoneInputComponent, AuthLanguageSwitcherComponent],
+  imports: [CommonModule, FormsModule, RouterLink, UiPhoneInputComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',
 })

@@ -12,7 +12,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { EmployeeService } from '../../core/services/employee.service';
 import { Project, ProjectService } from '../../core/services/project.service';
 import { OrganizationService, Designation } from '../../core/services/organization.service';
-import { AppLanguage, LanguageService } from '../../core/services/language.service';
+import { LanguageService } from '../../core/services/language.service';
 import { User } from '../../core/models/auth.model';
 import { catchError, forkJoin, of } from 'rxjs';
 import { PermissionService } from '../../core/services/permission.service';
@@ -514,33 +514,6 @@ type TopNavItem = {
                 </button>
               }
               <div class="my-1.5 border-t border-slate-100"></div>
-              <div class="px-3 py-2.5">
-                <div class="mb-2.5 flex items-center justify-between gap-3">
-                  <span class="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">{{ languageLabel() }}</span>
-                  <span class="text-[11px] font-semibold text-slate-500">{{ currentLanguage().nativeLabel }}</span>
-                </div>
-                <div class="space-y-1">
-                  @for (language of languageOptions; track language.code) {
-                    <button
-                      type="button"
-                      (click)="switchLanguage(language)"
-                      class="flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left transition-colors"
-                      [ngClass]="currentLanguage().code === language.code ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-transparent bg-white text-slate-700 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900'"
-                    >
-                      <div class="min-w-0 flex-1">
-                        <p class="truncate text-[13px] font-semibold leading-5">{{ language.label }}</p>
-                        <p class="truncate text-[11px] leading-4" [ngClass]="currentLanguage().code === language.code ? 'text-indigo-500' : 'text-slate-400'">{{ language.nativeLabel }}</p>
-                      </div>
-                      @if (currentLanguage().code === language.code) {
-                        <span class="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-indigo-600 px-1 text-white">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg>
-                        </span>
-                      }
-                    </button>
-                  }
-                </div>
-              </div>
-              <div class="my-1.5 border-t border-slate-100"></div>
               <button (click)="logout()" class="w-full flex items-center gap-3 px-3 py-2 text-[13px] font-bold text-rose-600 hover:bg-rose-50 rounded-md transition-all group">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="group-hover:translate-x-0.5 transition-transform"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
                 <span>Sign Out</span>
@@ -928,8 +901,6 @@ export class TopbarComponent implements OnInit {
   searchResults = signal<SearchResult[]>([]);
   loggingOut = signal(false);
   currentUser = signal<User | null>(null);
-  readonly currentLanguage = this.languageService.currentLanguage;
-  readonly languageOptions = this.languageService.languages;
   private currentPath = signal('/');
   private readonly routeHistoryStorageKey = 'hrms_topbar_route_history';
   private readonly previousRouteStorageKey = 'hrms_topbar_previous_route';
@@ -1411,14 +1382,6 @@ export class TopbarComponent implements OnInit {
   canViewNotifications(): boolean {
     const user = this.currentUser() ?? this.authService.getStoredUser();
     return this.permissionService.hasPermission(user, 'notifications.view');
-  }
-
-  languageLabel(): string {
-    return this.languageService.t('common.language');
-  }
-
-  switchLanguage(language: AppLanguage): void {
-    this.languageService.setLanguage(language.code);
   }
 
   settingsEntry(): { route: string; label: string } | null {

@@ -4,12 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { LanguageService } from '../../core/services/language.service';
-import { AuthLanguageSwitcherComponent } from './auth-language-switcher.component';
 
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AuthLanguageSwitcherComponent],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
 <div class="flex h-[100dvh] flex-col overflow-hidden bg-[radial-gradient(circle_at_top_right,_rgba(20,184,166,0.16),_transparent_22%),radial-gradient(circle_at_bottom_left,_rgba(245,158,11,0.16),_transparent_24%),linear-gradient(135deg,#0f172a_0%,#111827_55%,#0f172a_100%)] lg:flex-row">
   <!-- Left Banner -->
@@ -37,9 +36,6 @@ import { AuthLanguageSwitcherComponent } from './auth-language-switcher.componen
   <!-- Right Form Side -->
   <div class="flex-1 overflow-y-auto bg-transparent">
     <div class="mx-auto flex min-h-[100dvh] w-full max-w-[860px] flex-col items-center justify-center p-4 sm:p-6 lg:min-h-full lg:p-10">
-      <div class="mb-4 w-full max-w-[480px]">
-        <app-auth-language-switcher />
-      </div>
 
       <div class="lg:hidden mb-4 w-full max-w-[480px] rounded-[24px] border border-white/10 bg-white/5 p-4 text-white shadow-[0_24px_60px_rgba(15,23,42,0.28)] backdrop-blur-xl sm:mb-5 sm:rounded-[28px]">
         <div class="flex items-center gap-3">
