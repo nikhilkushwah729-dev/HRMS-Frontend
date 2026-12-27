@@ -939,21 +939,21 @@ interface ImageModalState {
       </div>
     }
 
-    <!-- Mark Attendance Camera Modal -->
+    <!-- Mark Attendance Camera Modal (Fully Responsive) -->
     @if (showPunchModal()) {
-      <div class="fixed inset-0 z-[10040] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true">
+      <div class="fixed inset-0 z-[10040] flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true">
         <div class="fixed inset-0" (click)="showPunchModal.set(false)"></div>
-        <div class="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-          <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-3.5">
-            <div>
-              <h3 class="text-base font-black text-slate-900">Mark Attendance</h3>
-              <p class="text-xs font-medium text-slate-500">Smart camera capture & location verification</p>
+        <div class="relative z-10 flex max-h-[96dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[92dvh] sm:max-w-4xl sm:rounded-2xl">
+          <div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/90 px-4 py-3 sm:px-5 sm:py-3.5">
+            <div class="min-w-0">
+              <h3 class="truncate text-base font-black text-slate-900 sm:text-lg">Mark Attendance</h3>
+              <p class="truncate text-[11px] font-medium text-slate-500 sm:text-xs">Smart camera capture &amp; location verification</p>
             </div>
-            <button type="button" (click)="showPunchModal.set(false)" class="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-100">
+            <button type="button" (click)="showPunchModal.set(false)" aria-label="Close camera modal" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-700">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>
-          <div class="max-h-[82vh] overflow-y-auto p-4 sm:p-5">
+          <div class="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5">
             <app-attendance-punch (punchSuccess)="onPunchSuccess()"></app-attendance-punch>
           </div>
         </div>

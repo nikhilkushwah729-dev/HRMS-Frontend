@@ -1459,21 +1459,24 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
         </div>
       </section>
 
-    <!-- Mark Attendance Modal -->
+    <!-- Mark Attendance Modal (Fully Responsive) -->
     <div
       *ngIf="showCameraModal()"
-      class="fixed inset-0 z-[10001] overflow-y-auto bg-slate-950/50 p-3 sm:p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-[10001] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
     >
-      <div class="absolute inset-0" (click)="closeCameraModal()"></div>
-      <div class="relative z-[10002] mx-auto my-3 w-full max-w-3xl overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl shadow-slate-900/10 text-left sm:my-5">
-          <header class="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-3.5 sm:px-5">
+      <div class="fixed inset-0" (click)="closeCameraModal()"></div>
+      <div class="relative z-[10002] flex max-h-[96dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white text-left shadow-2xl shadow-slate-900/15 sm:max-h-[92dvh] sm:max-w-3xl sm:rounded-2xl lg:max-w-4xl">
+          <header class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/90 px-4 py-3 sm:px-5 sm:py-3.5">
             <div class="min-w-0">
-              <h2 class="text-lg font-black text-slate-900">{{ punchModalTitle() }}</h2>
-              <p class="mt-1 max-w-2xl break-words text-sm leading-6 text-slate-500">{{ punchModalDescription() }}</p>
+              <h2 class="truncate text-base font-black text-slate-900 sm:text-lg">{{ punchModalTitle() }}</h2>
+              <p class="mt-0.5 max-w-2xl break-words text-xs leading-5 text-slate-500 sm:text-sm sm:leading-6">{{ punchModalDescription() }}</p>
             </div>
             <button
               type="button"
               (click)="closeCameraModal()"
+              aria-label="Close camera modal"
               class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1483,7 +1486,7 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
             </button>
           </header>
 
-          <div class="max-h-[min(calc(100vh-10rem),680px)] overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
+          <div class="flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-5">
             <div class="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(280px,0.95fr)]">
             <div class="space-y-4">
             <div class="grid grid-cols-1 gap-4 rounded-2xl bg-slate-50 p-4 sm:grid-cols-2">
@@ -1684,9 +1687,9 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
                 </div>
               </div>
 
-              <div class="mt-5 flex justify-center">
-                <div class="relative flex h-40 w-40 items-center justify-center rounded-full bg-slate-100 ring-8 ring-slate-100 shadow-inner shadow-slate-200/70 sm:h-48 sm:w-48">
-                <div class="relative h-36 w-36 overflow-hidden rounded-full bg-slate-950 shadow-inner sm:h-44 sm:w-44">
+              <div class="mt-4 flex justify-center sm:mt-5">
+                <div class="relative flex h-44 w-44 items-center justify-center rounded-full bg-slate-100 ring-8 ring-slate-100 shadow-inner shadow-slate-200/70 sm:h-52 sm:w-52 lg:h-56 lg:w-56">
+                <div class="relative h-40 w-40 overflow-hidden rounded-full bg-slate-950 shadow-inner sm:h-48 sm:w-48 lg:h-52 lg:w-52">
                   <video
                     #videoElement
                     id="attendance-camera-preview"
@@ -1832,7 +1835,7 @@ import { AttendancePunchComponent } from './components/attendance-punch.componen
             </div>
           </div>
 
-          <div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div class="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3.5">
             <button
               type="button"
               (click)="closeCameraModal()"

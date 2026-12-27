@@ -23,236 +23,229 @@ import { Router } from '@angular/router';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="flex flex-col gap-4">
-      <div class="rounded-md border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div class="min-w-0">
-            <p class="text-[10px] font-black uppercase tracking-[0.24em] text-teal-600">Smart Face Attendance</p>
-            <h3 class="mt-1 text-xl font-black text-slate-900">Auto detect and capture</h3>
-            <p class="mt-1 text-sm text-slate-500">
-              Keep one registered face centered in the frame. The system verifies the face and captures attendance automatically.
+    <div class="flex flex-col gap-3 sm:gap-4">
+      <!-- Compact Status Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 sm:px-4 sm:py-2.5">
+        <div class="min-w-0">
+          <p class="text-[10px] font-black uppercase tracking-[0.2em] text-teal-600">Smart Face Attendance</p>
+          <p class="truncate text-xs font-semibold text-slate-600 sm:text-sm">Center one face inside the frame for auto capture.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider whitespace-nowrap" [class]="cameraStateTone()">
+            {{ cameraStateLabel() }}
+          </span>
+          <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-700 whitespace-nowrap">
+            {{ statusBadgeLabel() }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Responsive Main Layout: 1-col Mobile, 2-col Desktop -->
+      <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-start lg:gap-4">
+        <!-- Camera Preview Column -->
+        <div class="min-w-0 lg:col-span-7">
+          <div class="relative aspect-[4/3] max-h-[52dvh] min-h-[220px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900 shadow-lg sm:aspect-video sm:max-h-[380px] sm:min-h-[270px]">
+            <!-- Video Feed -->
+            <video
+              #videoElement
+              autoplay
+              playsinline
+              webkit-playsinline
+              muted
+              class="absolute inset-0 h-full w-full -scale-x-100 object-cover"
+              [class.opacity-0]="!isCameraReady()"
+            ></video>
+
+            <!-- Camera Placeholder / Loading -->
+            <div *ngIf="!isCameraReady()" class="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center text-slate-300 sm:px-6">
+              <div class="h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-teal-400 sm:h-12 sm:w-12"></div>
+              <p class="text-xs font-bold uppercase tracking-widest animate-pulse sm:text-sm">
+                {{ cameraFallbackMode() ? 'Camera unavailable. Preparing fallback...' : 'Initializing Camera...' }}
+              </p>
+              <div *ngIf="cameraFallbackMode()" class="max-w-xs rounded-lg border border-amber-200 bg-amber-50/95 px-3 py-2.5 text-left shadow-lg sm:max-w-sm sm:px-4 sm:py-3">
+                <p class="text-[10px] font-black uppercase tracking-[0.2em] text-amber-700">Fallback Attendance</p>
+                <p class="mt-0.5 text-xs font-bold text-amber-900 sm:text-sm">Camera is not available on this device.</p>
+                <p class="mt-0.5 text-[11px] leading-4 text-amber-800">You can continue with location-based web punch.</p>
+              </div>
+            </div>
+
+            <!-- Face Guide Overlay (Sized safely to camera height) -->
+            <div *ngIf="isCameraReady() && !capturedImage()" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div class="relative h-[50%] max-h-[175px] aspect-square rounded-full border-2 border-dashed border-teal-400/55">
+                <div class="absolute inset-0 rounded-full bg-teal-500/5 animate-pulse"></div>
+                <div class="absolute -inset-2 rounded-full border border-teal-400/20 sm:-inset-3" [style.transform]="'scale(' + scanRingScale() + ')'" [style.opacity]="scanRingOpacity()"></div>
+                <div class="absolute -inset-4 rounded-full border border-cyan-400/10 sm:-inset-5" [style.transform]="'scale(' + secondaryScanRingScale() + ')'" [style.opacity]="secondaryScanRingOpacity()"></div>
+                <div class="absolute -left-0.5 -top-0.5 h-5 w-5 rounded-tl-xl border-l-[3px] border-t-[3px] border-teal-400 sm:h-6 sm:w-6"></div>
+                <div class="absolute -right-0.5 -top-0.5 h-5 w-5 rounded-tr-xl border-r-[3px] border-t-[3px] border-teal-400 sm:h-6 sm:w-6"></div>
+                <div class="absolute -bottom-0.5 -left-0.5 h-5 w-5 rounded-bl-xl border-b-[3px] border-l-[3px] border-teal-400 sm:h-6 sm:w-6"></div>
+                <div class="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-br-xl border-b-[3px] border-r-[3px] border-teal-400 sm:h-6 sm:w-6"></div>
+              </div>
+            </div>
+
+            <!-- Top Row Overlay: Non-overlapping Scan Status + Live Badge -->
+            <div class="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-start justify-between gap-2 sm:inset-x-3 sm:top-3">
+              <div *ngIf="isCameraReady() && !capturedImage() && faceRegistered()" class="min-w-0 max-w-[190px] flex-1 rounded-lg border border-white/15 bg-slate-950/70 px-2.5 py-1.5 text-white backdrop-blur-md sm:max-w-[215px] sm:px-3 sm:py-1.5">
+                <p class="truncate text-[11px] font-bold sm:text-xs">{{ faceStatusMessage() }}</p>
+                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/15">
+                  <div class="h-full rounded-full bg-gradient-to-r from-teal-400 to-cyan-400 transition-all duration-300" [style.width.%]="scanProgress()"></div>
+                </div>
+              </div>
+              <div *ngIf="!(isCameraReady() && !capturedImage() && faceRegistered())" class="flex-1"></div>
+
+              <div class="flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/65 px-2.5 py-1 backdrop-blur-md">
+                <span class="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse sm:h-2 sm:w-2"></span>
+                <span class="text-[9px] font-black uppercase tracking-widest text-white sm:text-[10px]">LIVE</span>
+              </div>
+            </div>
+
+            <!-- Captured Image Preview -->
+            <img *ngIf="capturedImage()" [src]="capturedImage()" alt="Captured Attendance Selfie" class="absolute inset-0 h-full w-full object-cover" />
+
+            <!-- Bottom Compact Guide Pill (Doesn't cover face on mobile!) -->
+            <div *ngIf="isCameraReady() && !capturedImage()" class="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 sm:inset-x-3 sm:bottom-3">
+              <div class="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/70 px-2.5 py-1.5 text-[11px] text-white backdrop-blur-md sm:px-3 sm:py-2">
+                <span class="truncate font-semibold">{{ overlayGuideMessage() }}</span>
+                <span class="shrink-0 rounded bg-teal-500/25 px-1.5 py-0.5 text-[10px] font-black text-teal-200">{{ scanProgress() }}%</span>
+              </div>
+            </div>
+
+            <!-- Face Not Registered Subtle Notice (Non-blocking) -->
+            <div *ngIf="isCameraReady() && !faceRegistered() && !cameraFallbackMode()" class="absolute inset-x-2.5 top-11 z-10 sm:inset-x-3 sm:top-12">
+              <div class="flex items-center justify-between gap-2 rounded-lg border border-amber-300/40 bg-amber-950/80 px-2.5 py-2 text-white backdrop-blur-md shadow-lg sm:px-3">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="h-2 w-2 shrink-0 rounded-full bg-amber-400"></span>
+                  <p class="truncate text-[11px] font-semibold text-amber-100">Face ID not enrolled. Manual punch active.</p>
+                </div>
+                <button
+                  type="button"
+                  (click)="openFaceRegistration()"
+                  class="shrink-0 rounded bg-amber-400 px-2 py-1 text-[10px] font-black uppercase text-slate-900 transition hover:bg-amber-300"
+                >
+                  Enroll
+                </button>
+              </div>
+            </div>
+
+            <!-- Processing Overlay -->
+            <div *ngIf="isProcessing()" class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-teal-950/50 backdrop-blur-sm">
+              <div class="h-12 w-12 animate-spin rounded-full border-4 border-white/25 border-t-white sm:h-14 sm:w-14"></div>
+              <p class="text-xs font-black uppercase tracking-[0.2em] text-white drop-shadow-md sm:text-sm">Recording Punch...</p>
+            </div>
+
+            <div *ngIf="successFlash()" class="absolute inset-0 z-20 flex items-center justify-center bg-emerald-500/20 backdrop-blur-[1px]">
+              <div class="rounded-full bg-emerald-500/95 p-4 shadow-2xl shadow-emerald-500/30 sm:p-5">
+                <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Camera Primary Controls -->
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <button
+              *ngIf="!capturedImage()"
+              type="button"
+              (click)="captureAndPunch()"
+              [disabled]="isPrimaryActionDisabled()"
+              class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-3 text-sm font-black text-white shadow-md shadow-teal-500/20 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+              <span>{{ primaryActionLabel() }}</span>
+            </button>
+
+            <button
+              *ngIf="!faceRegistered() && !cameraFallbackMode()"
+              type="button"
+              (click)="openFaceRegistration()"
+              class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-black text-slate-700 transition hover:bg-slate-50 active:scale-[0.99] sm:text-sm"
+            >
+              Setup Face ID
+            </button>
+
+            <button
+              *ngIf="capturedImage()"
+              type="button"
+              (click)="retake()"
+              [disabled]="isProcessing()"
+              class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-200 active:scale-[0.99] disabled:opacity-50"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              <span>Retake Photo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Info & Guidance Column -->
+        <div class="flex min-w-0 flex-col gap-2.5 lg:col-span-5">
+          <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
+            <div class="rounded-xl border border-slate-200/80 bg-white p-3">
+              <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Current Time</p>
+              <p class="mt-0.5 text-base font-black text-slate-900 sm:text-lg">{{ currentTime }}</p>
+            </div>
+            <div class="rounded-xl border border-teal-200/80 bg-teal-50/60 p-3">
+              <p class="text-[10px] font-black uppercase tracking-widest text-teal-600">Status</p>
+              <p class="mt-0.5 text-base font-black uppercase text-teal-800 sm:text-lg">{{ statusBadgeLabel() }}</p>
+              <p class="mt-0.5 truncate text-[11px] font-semibold text-teal-700/80">{{ faceRegistrationStatus() }}</p>
+            </div>
+          </div>
+
+          <div
+            class="rounded-xl border p-3"
+            [ngClass]="{
+              'border-slate-200 bg-slate-50/70': locationStatus() === 'loading',
+              'border-emerald-200 bg-emerald-50/80': locationStatus() === 'success',
+              'border-rose-200 bg-rose-50/80': locationStatus() === 'error' || locationStatus() === 'outside_geofence'
+            }"
+          >
+            <p
+              class="text-[10px] font-black uppercase tracking-widest"
+              [ngClass]="{
+                'text-slate-400': locationStatus() === 'loading',
+                'text-emerald-700': locationStatus() === 'success',
+                'text-rose-700': locationStatus() === 'error' || locationStatus() === 'outside_geofence'
+              }"
+            >Location</p>
+            <div class="mt-1 flex items-center gap-2">
+              <div *ngIf="locationStatus() === 'loading'" class="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600"></div>
+              <p
+                class="text-xs font-bold leading-snug sm:text-sm"
+                [ngClass]="{
+                  'text-slate-600': locationStatus() === 'loading',
+                  'text-emerald-800': locationStatus() === 'success',
+                  'text-rose-800': locationStatus() === 'error' || locationStatus() === 'outside_geofence'
+                }"
+              >{{ geofenceMessage() }}</p>
+            </div>
+            <p *ngIf="currentLocation()" class="mt-1 text-[10px] font-bold text-slate-500">
+              {{ currentLocation()?.lat | number:'1.4-4' }}, {{ currentLocation()?.lng | number:'1.4-4' }}
             </p>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <span class="rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.18em]" [class]="cameraStateTone()">
-              {{ cameraStateLabel() }}
-            </span>
-            <span class="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-slate-600">
-              {{ statusBadgeLabel() }}
-            </span>
-          </div>
-        </div>
-      </div>
 
-      <!-- Camera Card -->
-      <div class="relative group">
-        <div class="h-64 sm:h-72 w-full rounded-md bg-slate-900 overflow-hidden shadow-2xl border border-slate-200 relative">
-          <!-- Video Feed -->
-          <video
-            #videoElement
-            autoplay
-            playsinline
-            webkit-playsinline
-            muted
-            class="absolute inset-0 w-full h-full object-cover -scale-x-100"
-            [class.opacity-0]="!isCameraReady()"
-          ></video>
-
-          <!-- Camera Placeholder / Loading -->
-          <div *ngIf="!isCameraReady()" class="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-slate-500">
-             <div class="h-12 w-12 rounded-full border-4 border-slate-800 border-t-teal-500 animate-spin"></div>
-             <p class="text-sm font-bold uppercase tracking-widest animate-pulse">{{ cameraFallbackMode() ? 'Camera unavailable. Preparing fallback...' : 'Initializing Camera...' }}</p>
-             <div *ngIf="cameraFallbackMode()" class="max-w-sm rounded-md border border-amber-200 bg-amber-50/90 px-4 py-3 text-left shadow-lg">
-               <p class="text-[10px] font-black uppercase tracking-[0.22em] text-amber-700">Fallback Attendance</p>
-               <p class="mt-1 text-sm font-bold text-amber-900">Camera is not available on this device or browser.</p>
-               <p class="mt-1 text-xs leading-5 text-amber-800">You can still continue attendance with location-based web punch without selfie capture.</p>
-             </div>
+          <div *ngIf="hasCompletedPunch()" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700">Attendance Completed</p>
+            <p class="mt-1 text-xs font-bold text-emerald-900">Today's Time In and Time Out are already recorded.</p>
           </div>
 
-          <!-- Face Guide Overlay -->
-          <div *ngIf="isCameraReady() && !capturedImage()" class="absolute inset-0 flex items-center justify-center pointer-events-none">
-             <div class="relative w-2/3 max-w-[240px] aspect-square rounded-full border-2 border-dashed border-teal-500/40">
-                <div class="absolute inset-0 rounded-full bg-teal-500/5 animate-pulse"></div>
-                <div class="absolute -inset-4 rounded-full border border-teal-400/20" [style.transform]="'scale(' + scanRingScale() + ')'" [style.opacity]="scanRingOpacity()"></div>
-                <div class="absolute -inset-8 rounded-full border border-cyan-400/10" [style.transform]="'scale(' + secondaryScanRingScale() + ')'" [style.opacity]="secondaryScanRingOpacity()"></div>
-                <!-- Corner Accents -->
-                <div class="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-teal-500 rounded-tl-xl"></div>
-                <div class="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-teal-500 rounded-tr-xl"></div>
-                <div class="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-teal-500 rounded-bl-xl"></div>
-                <div class="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-teal-500 rounded-br-xl"></div>
-             </div>
-          </div>
-
-          <div *ngIf="isCameraReady() && !capturedImage() && faceRegistered()" class="absolute left-4 right-4 top-4 z-10">
-            <div class="rounded-md border border-white/15 bg-slate-950/65 px-4 py-3 text-white backdrop-blur-md">
-              <p class="text-[10px] font-black uppercase tracking-[0.24em] text-white/60">Face Scan</p>
-              <p class="mt-1 text-sm font-bold">{{ faceStatusMessage() }}</p>
-              <div class="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-                <div class="h-full rounded-full bg-gradient-to-r from-teal-400 to-cyan-400 transition-all duration-300" [style.width.%]="scanProgress()"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Captured Image Preview -->
-          <img *ngIf="capturedImage()" [src]="capturedImage()" class="absolute inset-0 w-full h-full object-cover" />
-
-          <!-- Camera Badge -->
-          <div class="absolute top-4 right-4 px-3 py-1.5 rounded-full bg-slate-900/60 backdrop-blur-md border border-white/20 flex items-center gap-2">
-             <div class="h-2 w-2 rounded-full bg-rose-500 animate-pulse"></div>
-             <span class="text-[10px] font-black text-white uppercase tracking-widest">LIVE FEED</span>
-          </div>
-
-          <div *ngIf="isCameraReady() && !capturedImage()" class="absolute bottom-4 left-4 right-4">
-            <div class="grid gap-3 rounded-md border border-white/10 bg-slate-950/70 px-4 py-3 text-white backdrop-blur-md sm:grid-cols-3">
-              <div>
-                <p class="text-[10px] font-black uppercase tracking-[0.2em] text-white/55">Registration</p>
-                <p class="mt-1 text-sm font-bold">{{ faceRegistrationStatus() }}</p>
-              </div>
-              <div>
-                <p class="text-[10px] font-black uppercase tracking-[0.2em] text-white/55">Progress</p>
-                <p class="mt-1 text-sm font-bold">{{ scanProgress() }}% ready</p>
-              </div>
-              <div>
-                <p class="text-[10px] font-black uppercase tracking-[0.2em] text-white/55">Guide</p>
-                <p class="mt-1 text-sm font-bold">{{ overlayGuideMessage() }}</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Face Not Registered Subtle Notice (Non-blocking) -->
-          <div *ngIf="isCameraReady() && !faceRegistered() && !cameraFallbackMode()" class="absolute top-14 left-4 right-4 z-10">
-            <div class="rounded-md border border-amber-300/40 bg-amber-950/70 px-3.5 py-2.5 text-white backdrop-blur-md flex items-center justify-between gap-2 shadow-lg">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="inline-block h-2 w-2 rounded-full bg-amber-400 shrink-0"></span>
-                <p class="text-xs font-semibold text-amber-200 truncate">Face ID not enrolled. Manual selfie punch is active.</p>
-              </div>
-              <button
-                type="button"
-                (click)="openFaceRegistration()"
-                class="px-2.5 py-1 text-[11px] font-bold uppercase bg-amber-500 hover:bg-amber-400 text-slate-900 rounded shrink-0 transition-colors"
-              >
-                Enroll Face
-              </button>
-            </div>
-          </div>
-
-          <!-- Processing Overlay -->
-          <div *ngIf="isProcessing()" class="absolute inset-0 bg-teal-900/40 backdrop-blur-sm flex flex-col items-center justify-center gap-4 z-20">
-             <div class="h-16 w-16 rounded-full border-4 border-white/20 border-t-white animate-spin"></div>
-             <p class="text-white font-black uppercase tracking-[0.2em] drop-shadow-md">Recording Punch...</p>
-          </div>
-
-          <div *ngIf="successFlash()" class="absolute inset-0 z-20 flex items-center justify-center bg-emerald-500/18 backdrop-blur-[1px]">
-            <div class="rounded-full bg-emerald-500/95 p-5 shadow-2xl shadow-emerald-500/30">
-              <svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
-                <path d="M20 6 9 17l-5-5" />
+          <div class="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50 p-3">
+            <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 16v-4" />
+                <path d="M12 8h.01" />
               </svg>
             </div>
+            <div class="min-w-0 space-y-0.5">
+              <p class="text-xs font-bold text-amber-900 leading-tight">Proper Positioning</p>
+              <p class="text-[11px] leading-4 text-amber-700">{{ instructionMessage() }}</p>
+            </div>
           </div>
-        </div>
-
-        <!-- Camera Controls -->
-        <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-          <button
-            *ngIf="!capturedImage()"
-            (click)="captureAndPunch()"
-            [disabled]="isPrimaryActionDisabled()"
-            class="flex-1 py-3.5 bg-gradient-to-r from-teal-600 to-cyan-700 text-white rounded-md font-black text-base shadow-lg shadow-teal-500/20 hover:shadow-xl hover:-translate-y-0.5 transition-all active:scale-95 disabled:opacity-50 disabled:translate-y-0 flex items-center justify-center gap-2"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-               <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-               <circle cx="12" cy="13" r="3" />
-            </svg>
-            {{ primaryActionLabel() }}
-          </button>
-
-          <button
-            *ngIf="!faceRegistered() && !cameraFallbackMode()"
-            type="button"
-            (click)="openFaceRegistration()"
-            class="py-3.5 px-4 bg-white text-slate-700 rounded-md font-black text-sm border border-slate-200 hover:bg-slate-50 transition-all active:scale-95 flex items-center justify-center gap-2"
-          >
-            Setup Face ID
-          </button>
-
-          <button
-            *ngIf="capturedImage()"
-            (click)="retake()"
-            [disabled]="isProcessing()"
-            class="flex-1 py-3.5 bg-slate-100 text-slate-700 rounded-md font-black text-base hover:bg-slate-200 transition-all active:scale-95 flex items-center justify-center gap-2"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-               <path d="M3 3v5h5" />
-            </svg>
-            RETAKE PHOTO
-          </button>
-        </div>
-      </div>
-
-      <!-- Quick Info -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div class="p-4 rounded-xl border border-slate-100 bg-slate-50/50">
-          <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">CURRENT TIME</p>
-          <p class="text-xl font-black text-slate-900 mt-1">{{ currentTime }}</p>
-        </div>
-        <div class="p-4 rounded-xl border border-teal-100 bg-teal-50/50">
-           <p class="text-[10px] font-black text-teal-600 uppercase tracking-widest">STATUS</p>
-          <p class="text-xl font-black text-teal-700 mt-1 uppercase">{{ statusBadgeLabel() }}</p>
-          <p class="mt-1 text-[11px] font-semibold text-teal-700/80">{{ faceRegistrationStatus() }}</p>
-        </div>
-        <div class="p-4 rounded-xl border" 
-          [ngClass]="{
-            'border-slate-100 bg-slate-50/50': locationStatus() === 'loading',
-            'border-emerald-100 bg-emerald-50': locationStatus() === 'success',
-            'border-rose-100 bg-rose-50': locationStatus() === 'error' || locationStatus() === 'outside_geofence'
-          }">
-          <p class="text-[10px] font-black uppercase tracking-widest"
-             [ngClass]="{
-               'text-slate-400': locationStatus() === 'loading',
-               'text-emerald-600': locationStatus() === 'success',
-               'text-rose-600': locationStatus() === 'error' || locationStatus() === 'outside_geofence'
-             }">LOCATION</p>
-          <div class="flex items-center gap-2 mt-1">
-             <div *ngIf="locationStatus() === 'loading'" class="h-4 w-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin"></div>
-             <p class="text-sm font-bold leading-tight"
-               [ngClass]="{
-                 'text-slate-600': locationStatus() === 'loading',
-                 'text-emerald-700': locationStatus() === 'success',
-                 'text-rose-700': locationStatus() === 'error' || locationStatus() === 'outside_geofence'
-               }">{{ geofenceMessage() }}</p>
-          </div>
-          <p *ngIf="currentLocation()" class="text-[10px] font-bold text-slate-500 mt-1 opacity-70">
-             {{ currentLocation()?.lat | number:'1.4-4' }}, {{ currentLocation()?.lng | number:'1.4-4' }}
-          </p>
-        </div>
-      </div>
-
-      <div
-        *ngIf="hasCompletedPunch()"
-        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3"
-      >
-        <p class="text-xs font-black uppercase tracking-[0.18em] text-emerald-600">Attendance Completed</p>
-        <p class="mt-1 text-sm font-bold text-emerald-900">
-          Today's Time In and Time Out are already recorded.
-        </p>
-        <p class="mt-1 text-xs text-emerald-700">
-          You cannot mark attendance again for the same day from this screen.
-        </p>
-      </div>
-
-      <!-- Instruction -->
-      <div class="p-3 rounded-xl bg-amber-50 border border-amber-100 flex gap-3 items-start">
-        <div class="h-8 w-8 shrink-0 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600">
-           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 16v-4" />
-              <path d="M12 8h.01" />
-           </svg>
-        </div>
-        <div class="space-y-0.5">
-           <p class="text-sm font-bold text-amber-900 leading-tight">Proper Positioning Required</p>
-           <p class="text-[11px] text-amber-700 leading-tight">{{ instructionMessage() }}</p>
         </div>
       </div>
 
